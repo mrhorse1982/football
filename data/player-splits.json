@@ -2,6 +2,8 @@
  "note": "Different players who share a name. For each, list every team he appears for in the workbook; the site shows him as 'as'. The build script warns if the name turns up for a team not listed here.",
  "players": [
   {"name": "Reece James", "as": "Reece James (b. 1999)", "teams": ["England", "Chelsea"], "who": "Chelsea and England right-back"},
-  {"name": "Reece James", "as": "Reece James (b. 1993)", "teams": ["Blackpool", "Sheffield Wednesday", "Doncaster Rovers", "Wigan Athletic", "Huddersfield Town", "Rotherham United", "Manchester United"], "who": "Left-back/midfielder, Blackpool and Sheffield Wednesday"}
+  {"name": "Reece James", "as": "Reece James (b. 1993)", "teams": ["Blackpool", "Sheffield Wednesday", "Doncaster Rovers", "Wigan Athletic", "Huddersfield Town", "Rotherham United", "Manchester United"], "who": "Left-back/midfielder, Blackpool and Sheffield Wednesday"},
+  {"name": "Jordan Stewart", "as": "Jordan Stewart (b. 1982)", "teams": ["Coventry City"], "who": "Left-back, Coventry City 2012-13"},
+  {"name": "Jordan Stewart", "as": "Jordan Stewart (b. 1995)", "teams": ["Crusaders"], "who": "Northern Ireland winger, Crusaders"}
  ]
 }
