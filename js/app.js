@@ -868,22 +868,52 @@ function start() {
           days = Math.round((d - today) / 864e5);
         return { ...x, d, iso, g, f, played, seenHere, miles, days };
       }),
-      next = all.filter((x) => x.days >= 0 && !x.played),
-      newG = next.filter((x) => !x.visited),
+      // Home cup ties from data/fixtures.json (the workbook's Away Fixtures sheet lists league away games only)
+      HOME_GROUND = "Coventry Building Society Arena",
+      cups = fx
+        .filter((f) => f.home === "Coventry City" && f.away && f.competition && f.competition !== "Premier League")
+        .map((f) => {
+          let d = new Date(f.date + "T00:00:00"),
+            ground = f.venue || HOME_GROUND,
+            seenHere = DB.matches.filter((m) => m.stadium === ground);
+          return {
+            home: true,
+            opp: f.away,
+            ground,
+            d,
+            iso: f.date,
+            g: DB.grounds.find((g) => g.stadium === ground) || {},
+            f,
+            played: DB.matches.find((m) => m.iso === f.date && m.cov && m.opponent === f.away),
+            seenHere,
+            visited: seenHere.length > 0,
+            days: Math.round((d - today) / 864e5),
+          };
+        }),
+      next = all
+        .concat(cups)
+        .filter((x) => x.days >= 0 && !x.played)
+        .sort((a, b) => a.d - b.d),
+      away = next.filter((x) => !x.home),
+      newG = away.filter((x) => !x.visited),
       done = DB.grounds.filter((g) => g.visited).length,
       when = (n) =>
         n === 0 ? "Today" : n === 1 ? "Tomorrow" : n < 60 ? `In ${n} days` : `In ${Math.round(n / 7)} weeks`,
       card = (x) => {
         let info = [x.f.competition, x.f.ko && "KO " + x.f.ko].filter(Boolean).join(" · "),
-          badge = x.visited
-            ? `<span class="tag">Been before · ${x.seenHere.length} visit${x.seenHere.length === 1 ? "" : "s"}</span>`
-            : '<span class="tag new">★ New ground</span>';
+          badge = x.home
+            ? '<span class="tag home">Home</span>'
+            : x.visited
+              ? `<span class="tag">Been before · ${x.seenHere.length} visit${x.seenHere.length === 1 ? "" : "s"}</span>`
+              : '<span class="tag new">★ New ground</span>';
+        if (x.home)
+          return `<details class="fx"><summary>${dateBlock(x.d)}<div class="fx-main"><div class="fx-opp">${crest("Coventry City", "lg")}Coventry City <span class="sub">v</span> ${crest(x.opp, "lg")}${E(x.opp)}</div><div>${gLink(x.ground)}${x.g.city ? `<span class="sub"> · ${E(x.g.city)}</span>` : ""}</div><div class="sub">${E(info || "Home")}</div></div><div class="fx-side"><div class="fx-count">${when(x.days)}</div>${badge}</div></summary><div class="detail">${oppHistory({ home: "Coventry City", away: x.opp }, x.ground)}</div></details>`;
         return `<details class="fx${x.visited ? "" : " fx-new"}"><summary>${dateBlock(x.d)}<div class="fx-main"><div class="fx-opp">${crest(x.opp, "lg")}${E(x.opp)} <span class="sub">v Coventry City</span></div><div>${gLink(x.ground)}${x.g.city ? `<span class="sub"> · ${E(x.g.city)}</span>` : ""}</div><div class="sub">${E(info || "Away")}${x.g.capacity ? ` · capacity ${Number(x.g.capacity).toLocaleString()}` : ""}${x.miles ? ` · ≈${Number(x.miles).toLocaleString()} miles round trip` : ""}</div></div><div class="fx-side"><div class="fx-count">${when(x.days)}</div>${badge}</div></summary><div class="detail">${oppHistory({ home: x.opp, away: "Coventry City" }, x.ground)}</div></details>`;
       };
     return (
-      `<div class="cards fx-sum"><div class="card"><div class="big">${next.length}</div>Away games to come</div><div class="card"><div class="big">${newG.length}</div>New grounds among them</div><div class="card"><div class="big">${done}→${done + newG.length}</div>Grounds (of 92) if I go to all</div><div class="card"><div class="big">${next[0] ? E(when(next[0].days)) : "–"}</div>${next[0] ? "Next: " + E(next[0].opp) : "No games listed"}</div></div>` +
-      `<h3 class="fx-h">Coming up</h3>${next.map(card).join("") || "<p>No upcoming away fixtures listed.</p>"}` +
-      `<p class="meta">Away fixtures from the workbook's Away Fixtures sheet. Games already played drop off automatically. Click a game to see my record against that team.</p>`
+      `<div class="cards fx-sum"><div class="card"><div class="big">${away.length}</div>Away games to come</div><div class="card"><div class="big">${newG.length}</div>New grounds among them</div><div class="card"><div class="big">${done}→${done + newG.length}</div>Grounds (of 92) if I go to all</div><div class="card"><div class="big">${next[0] ? E(when(next[0].days)) : "–"}</div>${next[0] ? "Next: " + E(next[0].opp) : "No games listed"}</div></div>` +
+      `<h3 class="fx-h">Coming up</h3>${next.map(card).join("") || "<p>No upcoming fixtures listed.</p>"}` +
+      `<p class="meta">Away fixtures from the workbook's Away Fixtures sheet, plus home cup ties from data/fixtures.json. Games already played drop off automatically. Click a game to see my record against that team.</p>`
     );
   }
   function historicView() {
