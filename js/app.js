@@ -1083,7 +1083,7 @@ function start() {
       top = [...DB.players].sort((a, b) => played(b) - played(a))[0],
       sc = [...DB.players].sort((a, b) => b.goals.length - a.goals.length)[0],
       allTeams = [...new Set(DB.players.flatMap((p) => PSTAT[p.name].teams))].sort();
-    return `<h2>All Players Seen</h2><div class="cards"><div class="card"><div class="big">${DB.players.length.toLocaleString()}</div>Players seen</div><div class="card"><div class="big">${cov}</div>Coventry players</div><div class="card"><div class="big">${(DB.players.length - cov).toLocaleString()}</div>Opposition only</div><div class="card"><div class="big">${played(top)}</div>Most watched: <span class="link" data-player="${EA(top.name)}">${E(top.name)}</span></div><div class="card"><div class="big">${sc.goals.length}</div>Top scorer: <span class="link" data-player="${EA(sc.name)}">${E(sc.name)}</span></div></div><div class="filters"><button class="on" data-pf="all">All</button><button data-pf="cov">Coventry</button><button data-pf="opp">Opposition</button><button data-pf="both">Played for &amp; against</button><button data-pf="goals">Scored</button><button data-pf="cards">Booked or sent off</button><button data-pf="gone">In Memoriam</button></div><div class="tools"><input id="pq" placeholder="Search player"><select id="pteam"><option value="">All teams</option>${allTeams.map((t) => `<option>${E(t)}</option>`).join("")}</select><select id="psort"><option value="games">Most games</option><option value="goals">Most goals</option><option value="recent">Most recently seen</option><option value="first">First seen</option><option value="cards">Most cards</option><option value="az">A–Z</option></select><span id="pn" class="sub"></span></div><div class="master"><div><div id="pt"></div><div id="pmore"></div></div><aside id="pp" class="profile"><p class="sub">Click a player to see every game I've seen them in.</p></aside></div>`;
+    return `<h2>All Players Seen</h2><div class="cards"><div class="card"><div class="big">${DB.players.length.toLocaleString()}</div>Players seen</div><div class="card"><div class="big">${cov}</div>Coventry players</div><div class="card"><div class="big">${(DB.players.length - cov).toLocaleString()}</div>Opposition only</div><div class="card"><div class="big">${played(top)}</div>Most watched: <span class="link" data-player="${EA(top.name)}">${E(top.name)}</span></div><div class="card"><div class="big">${sc.goals.length}</div>Top scorer: <span class="link" data-player="${EA(sc.name)}">${E(sc.name)}</span></div></div><div class="filters"><button class="on" data-pf="all">All</button><button data-pf="cov">Coventry</button><button data-pf="opp">Opposition</button><button data-pf="both">Played for &amp; against</button><button data-pf="goals">Scored</button><button data-pf="cards">Booked or sent off</button><button data-pf="gone">In Memoriam</button></div><div class="tools"><input id="pq" placeholder="Search player"><select id="pteam"><option value="">All teams</option>${allTeams.map((t) => `<option>${E(t)}</option>`).join("")}</select><select id="psort"><option value="games">Most games</option><option value="goals">Most goals</option><option value="recent">Most recently seen</option><option value="first">First seen</option><option value="cards">Most cards</option><option value="az">A–Z</option></select><span id="pn" class="sub"></span></div><div id="pt"></div><div id="pmore"></div>`;
   })();
   function players() {
     let q = $("pq").value.toLowerCase(),
@@ -1148,26 +1148,6 @@ function start() {
       go({ v: "player", a: r.dataset.p });
     }
   };
-  function showPlayer(n) {
-    let p = DB.players.find((x) => x.name === n);
-    if (!p) return;
-    let s = PSTAT[n],
-      stat = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`,
-      apps = [...s.apps].sort((a, b) => (b.m?.iso || "").localeCompare(a.m?.iso || ""));
-    $("pp").innerHTML =
-      `<h2>${E(p.name)}</h2><div class="sub">${s.teams.map(E).join(" · ")}</div><div class="hg-stats">${stat(s.games, "games")}${stat(s.starts, "starts")}${stat(s.subs, "sub apps")}${stat(p.goals.length, "goals")}${stat(s.y + (s.r ? " / " + s.r : ""), s.r ? "🟨 / 🟥" : "🟨 cards")}</div><p class="sub">First seen ${E(nice(s.first))} · last seen ${E(nice(s.last))}${s.bench ? ` · on the bench unused ${s.bench} time${s.bench === 1 ? "" : "s"}` : ""}</p>` +
-      (p.goals.length
-        ? `<h3>Goals I've seen</h3>${p.goals.map((g) => `<p class="hist W"><a href="#${g.id}">⚽ ${E(g.date)} · ${E(g.team)} v ${E(g.opp)} · ${E(g.min)}′</a></p>`).join("")}`
-        : "") +
-      `<h3>Games</h3>${apps
-        .map((x) => {
-          let m = x.m || {},
-            res = isCov(x.team) ? m.wdl : m.cov ? { W: "L", L: "W", D: "D" }[m.wdl] : "";
-          return `<p class="hist ${res || ""}">${res ? `<span class="chip ${res}">${res}</span>` : ""}<a href="#${x.id}">${E(x.date)} · ${E(m.home || x.team)} ${m.home ? m.hs + "–" + m.as : "v"} ${E(m.away || x.opp)}</a> <span class="sub">${E(x.role)}${x.min ? " · " + x.min + "′" : ""}</span></p>`;
-        })
-        .join("")}`;
-    $("pp").scrollTop = 0;
-  }
   players();
   // ---- Player page: a full page for one player, opened from any player name
   function playerPage(n) {
