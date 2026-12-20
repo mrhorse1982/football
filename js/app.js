@@ -461,6 +461,21 @@ function start() {
         }),
         venue = f.venue || (f.home === "Coventry City" ? home : ground(f.home)?.stadium || ""),
         seen = DB.matches.some((m) => m.stadium === venue),
+        // New opposition = a team never seen in any logged game; New visitor = a team never seen
+        // at a Coventry home game (neutral Wembley games don't count). Other games check both teams.
+        opps = f.kind === "extra" ? [f.home, f.away] : [f.home === "Coventry City" ? f.away : f.home],
+        newOpp = opps.filter((t) => t && !DB.matches.some((m) => m.home === t || m.away === t)),
+        newVisitor =
+          f.kind === "cov" &&
+          f.home === "Coventry City" &&
+          f.away &&
+          !DB.matches.some((m) => m.home === "Coventry City" && m.away === f.away && !/Wembley/i.test(m.stadium)),
+        notes =
+          (venue && !seen ? '<span class="tag new">New ground</span>' : "") +
+          (newOpp.length
+            ? `<span class="tag new" title="Never seen ${EA(newOpp.join(" or "))} before">New opposition${f.kind === "extra" && newOpp.length < 2 ? ": " + E(newOpp[0]) : ""}</span>`
+            : "") +
+          (newVisitor ? `<span class="tag new" title="${EA(f.away)} have never been seen at a Coventry home game">New visitor</span>` : ""),
         tag =
           f.kind === "extra"
             ? '<span class="tag extra">Other game</span>'
@@ -472,7 +487,7 @@ function start() {
         teams = f.home
           ? `<b class="nteam">${crest(f.home)}${E(f.home)}</b><span class="score">v</span><b class="nteam">${crest(f.away)}${E(f.away)}</b>`
           : `<b>${E(f.note || "Opponent to be confirmed")}</b><span></span><b></b>`;
-      return `<details class="next-d"><summary class="next"><span><b>${E(day)}</b>${f.ko ? " · " + E(f.ko) : ""}<br><span class="sub">${E(f.competition || "")}</span></span>${teams}<span class="sub">${tag}${gLink(venue)}${venue && !seen ? ' <span class="tag new">New ground</span>' : ""}</span></summary><div class="detail">${oppHistory(f, venue)}</div></details>`;
+      return `<details class="next-d"><summary class="next"><span><b>${E(day)}</b>${f.ko ? " · " + E(f.ko) : ""}<br><span class="sub">${E(f.competition || "")}</span></span>${teams}<span class="sub">${tag}${gLink(venue)}${notes ? `<br>${notes}` : ""}</span></summary><div class="detail">${oppHistory(f, venue)}</div></details>`;
     });
     return `<h2 style="margin-top:16px">Next ${list.length} matches</h2>${rows.join("")}<p class="meta">Kick-off times are UK time and can move for TV. Fixtures checked ${E(FIXTURES.checked || "")}. To add another game, put it under "extra" in data/fixtures.json.</p>`;
   }
