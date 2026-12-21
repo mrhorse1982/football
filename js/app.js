@@ -1285,7 +1285,8 @@ function start() {
   const forCov = (p) => p.cov.length > 0 || p.opp.some((x) => isCov(x.team));
   const vsCov = (p) => p.opp.some((x) => !isCov(x.team) && isCov(x.opp));
   let pf = "all",
-    pshow = 100;
+    pshow = 100,
+    pdir = 1;
   const nice = (iso) =>
     iso
       ? new Date(iso + "T12:00").toLocaleDateString("en-GB", {
@@ -1299,7 +1300,7 @@ function start() {
       top = [...DB.players].sort((a, b) => played(b) - played(a))[0],
       sc = [...DB.players].sort((a, b) => b.goals.length - a.goals.length)[0],
       allTeams = [...new Set(DB.players.flatMap((p) => PSTAT[p.name].teams))].sort();
-    return `<h2>All Players Seen</h2><div class="cards"><div class="card"><div class="big">${DB.players.length.toLocaleString()}</div>Players seen</div><div class="card"><div class="big">${cov}</div>Coventry players</div><div class="card"><div class="big">${(DB.players.length - cov).toLocaleString()}</div>Opposition only</div><div class="card"><div class="big">${played(top)}</div>Most watched: <span class="link" data-player="${EA(top.name)}">${E(top.name)}</span></div><div class="card"><div class="big">${sc.goals.length}</div>Top scorer: <span class="link" data-player="${EA(sc.name)}">${E(sc.name)}</span></div></div><div class="filters"><button class="on" data-pf="all">All</button><button data-pf="cov">Coventry</button><button data-pf="opp">Opposition</button><button data-pf="both">Played for &amp; against</button><button data-pf="goals">Scored</button><button data-pf="cards">Booked or sent off</button><button data-pf="gone">In Memoriam</button></div><div class="tools"><input id="pq" placeholder="Search player"><select id="pteam"><option value="">All teams</option>${allTeams.map((t) => `<option>${E(t)}</option>`).join("")}</select><select id="psort"><option value="games">Most games</option><option value="goals">Most goals</option><option value="recent">Most recently seen</option><option value="first">First seen</option><option value="cards">Most cards</option><option value="az">A–Z</option></select><span id="pn" class="sub"></span></div><div id="pt"></div><div id="pmore"></div>`;
+    return `<h2>All Players Seen</h2><div class="cards"><div class="card"><div class="big">${DB.players.length.toLocaleString()}</div>Players seen</div><div class="card"><div class="big">${cov}</div>Coventry players</div><div class="card"><div class="big">${(DB.players.length - cov).toLocaleString()}</div>Opposition only</div><div class="card"><div class="big">${played(top)}</div>Most watched: <span class="link" data-player="${EA(top.name)}">${E(top.name)}</span></div><div class="card"><div class="big">${sc.goals.length}</div>Top scorer: <span class="link" data-player="${EA(sc.name)}">${E(sc.name)}</span></div></div><div class="filters"><button class="on" data-pf="all">All</button><button data-pf="cov">Coventry</button><button data-pf="opp">Opposition</button><button data-pf="both">Played for &amp; against</button><button data-pf="goals">Scored</button><button data-pf="cards">Booked or sent off</button><button data-pf="gone">In Memoriam</button></div><div class="tools"><input id="pq" placeholder="Search player"><select id="pteam"><option value="">All teams</option>${allTeams.map((t) => `<option>${E(t)}</option>`).join("")}</select><select id="psort"><option value="games">Most games</option><option value="starts">Most starts</option><option value="goals">Most goals</option><option value="recent">Most recently seen</option><option value="first">First seen</option><option value="cards">Most cards</option><option value="az">A–Z</option><option value="teams">Teams A–Z</option></select><span id="pn" class="sub"></span></div><div id="pt"></div><div id="pmore"></div>`;
   })();
   function players() {
     let q = $("pq").value.toLowerCase(),
@@ -1308,11 +1309,13 @@ function start() {
       S = (p) => PSTAT[p.name],
       key = {
         games: (a, b) => S(b).games - S(a).games,
+        starts: (a, b) => S(b).starts - S(a).starts,
         goals: (a, b) => b.goals.length - a.goals.length,
         recent: (a, b) => S(b).last.localeCompare(S(a).last),
         first: (a, b) => S(a).first.localeCompare(S(b).first),
         cards: (a, b) => S(b).y + 2 * S(b).r - (S(a).y + 2 * S(a).r),
-        az: () => 0,
+        az: (a, b) => a.name.localeCompare(b.name),
+        teams: (a, b) => !S(a).teams.length - !S(b).teams.length || S(a).teams.join(", ").localeCompare(S(b).teams.join(", ")),
       }[so],
       a = DB.players
         .filter(
@@ -1327,10 +1330,19 @@ function start() {
               (pf === "cards" && S(p).y + S(p).r) ||
               (pf === "gone" && p.name.includes("†"))),
         )
-        .sort((x, y) => key(x, y) || x.name.localeCompare(y.name));
+        .sort((x, y) => pdir * key(x, y) || x.name.localeCompare(y.name));
     $("pn").textContent = `${a.length.toLocaleString()} player${a.length === 1 ? "" : "s"}`;
+    // Click a column heading to sort the whole list by it; click again to reverse
     $("pt").innerHTML = T(
-      ["Player", "Teams", "Games", "Starts", "Goals", "Cards", "Last seen"],
+      [
+        ["Player", "az"],
+        ["Teams", "teams"],
+        ["Games", "games"],
+        ["Starts", "starts"],
+        ["Goals", "goals"],
+        ["Cards", "cards"],
+        ["Last seen", "recent"],
+      ].map(([h, k]) => `<span class="psh${k === so ? " on" : ""}" data-ps="${k}" title="Sort by ${h.toLowerCase()}">${h}${k === so ? (pdir > 0 ? " ▼" : " ▲") : ""}</span>`),
       a.slice(0, pshow).map((p) => {
         let s = S(p);
         return `<tr data-p="${EA(p.name)}" class="prow"><td><b>${E(p.name)}</b></td><td class="sub">${s.teams.map(E).join(", ")}</td><td>${s.games}</td><td>${s.starts}</td><td>${p.goals.length ? "⚽ " + p.goals.length : ""}</td><td>${s.y ? "🟨" + (s.y > 1 ? s.y : "") : ""}${s.r ? " 🟥" + (s.r > 1 ? s.r : "") : ""}</td><td class="sub">${E(nice(s.last))}</td></tr>`;
@@ -1344,9 +1356,17 @@ function start() {
   const preset = () => ((pshow = 100), players());
   $("pq").oninput = preset;
   $("pteam").onchange = preset;
-  $("psort").onchange = preset;
+  $("psort").onchange = () => ((pdir = 1), preset());
   $("players").onclick = (e) => {
     if (e.target.id === "pmorebtn") return ((pshow += 200), players());
+    let th = e.target.closest("#pt th");
+    if (th) {
+      let k = th.querySelector("[data-ps]")?.dataset.ps;
+      if (!k) return;
+      pdir = k === $("psort").value ? -pdir : 1;
+      $("psort").value = k;
+      return preset();
+    }
     let f = e.target.closest("[data-pf]");
     if (f) {
       pf = f.dataset.pf;
