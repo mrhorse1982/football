@@ -60,6 +60,7 @@ let SHOOTOUTS = {};
 let GPHOTOS = {};
 // data/photos.json: Carl's own photos from each match (made by scripts/add_photos.py, optional)
 let MPHOTOS = {};
+let GEO = {};
 // Small camera tag for match lists: shows how many of my photos a game has
 function pcam(m) {
   let n = (MPHOTOS[m.id] || []).length;
@@ -890,7 +891,7 @@ function start() {
   );
   teams();
   $("grounds").innerHTML =
-    `<h2>Teams & Grounds</h2>${groundProgress()}<div class="tabs"><button class="on" data-g="clubs">Clubs</button><button data-g="grounds">Grounds</button><button data-g="historic">Historic</button><button data-g="upcoming">Upcoming</button></div><div id="gb"></div>`;
+    `<h2>Teams & Grounds</h2>${groundProgress()}<div class="tabs"><button class="on" data-g="clubs">Clubs</button><button data-g="grounds">Grounds</button><button data-g="historic">Historic</button><button data-g="upcoming">Upcoming</button><button data-g="map">🗺️ Map</button></div><div id="gb"></div>`;
   function groundProgress() {
     let total = DB.grounds.length,
       done = DB.grounds.filter((g) => g.visited).length,
@@ -900,6 +901,144 @@ function start() {
     let bar = (label, sub, n, of, cls) =>
       `<div class="pg"><div class="pg-top"><b>${label}</b><span><b>${n}</b> / ${of} · ${pct(n, of)}%</span></div><div class="pg-bar"><div class="${cls}" style="width:${pct(n, of)}%"></div></div><div class="sub">${sub}</div></div>`;
     return `<div class="pg-wrap">${bar("92 Grounds", `${total - done} grounds still to visit`, done, total, "blue")}${bar("Home & Away", `Clubs I've seen Coventry play both at home and away · ${rows.length - ha} to go`, ha, rows.length, "green")}</div>`;
+  }
+  // ---- Grounds map (Teams & Grounds › Map): every ground I've been to, sized and coloured by
+  // visits, plus the 92 Challenge grounds still to do. Positions: data/grounds-geo.json;
+  // outlines: assets/map/shapes.json (loaded the first time the map opens).
+  let MAPSHAPES = null,
+    mapZone = "uk";
+  const MAPBAND = [
+    [1, "#9fd3ec", "1 visit"],
+    [2, "#4fa9d6", "2–3"],
+    [4, "#1a6f9f", "4–9"],
+    [10, "#0b2f49", "10+"],
+  ];
+  function mapView() {
+    let geo = GEO || {},
+      visits = {};
+    DB.matches.forEach((m) => {
+      let v = (visits[m.stadium] ||= { n: 0, first: m, last: m, cov: 0 });
+      v.n++;
+      if (m.iso < v.first.iso) v.first = m;
+      if (m.iso > v.last.iso) v.last = m;
+      if (m.category === "Coventry City game") v.cov++;
+    });
+    let seen = Object.keys(visits),
+      done = DB.grounds.filter((g) => g.visited).length,
+      todo = DB.grounds.filter((g) => !g.visited),
+      countries = new Set(DB.matches.map((m) => String(m.location).split(", ").pop())),
+      home = geo["Coventry Building Society Arena"],
+      far = home
+        ? seen
+            .filter((s) => geo[s])
+            .map((s) => [s, distMiles(home, geo[s])])
+            .sort((a, b) => b[1] - a[1])[0]
+        : null,
+      unplaced = seen.filter((s) => !geo[s]);
+    return (
+      `<div class="cards stat-cards gm-cards">` +
+      [
+        ["🏟️", seen.length, "grounds visited"],
+        ["🎯", `${done}<small>/${DB.grounds.length}</small>`, "92 Challenge grounds"],
+        ["🌍", countries.size, "countries"],
+        ["🧭", far ? Math.round(far[1]).toLocaleString() + "<small> mi</small>" : "–", far ? "furthest: " + gLink(far[0]) : "furthest ground"],
+      ]
+        .map(([i, b, s]) => `<div class="card"><span class="ico">${i}</span><div><div class="big">${b}</div><div class="sub">${s}</div></div></div>`)
+        .join("") +
+      `</div><div class="gm-bar"><div class="tabs gm-zones">${[
+        ["uk", "UK & Ireland"],
+        ["europe", "Europe"],
+      ]
+        .map(([k, l]) => `<button class="${k === mapZone ? "on" : ""}" data-gmz="${k}">${l}</button>`)
+        .join("")}</div><div class="gm-legend">${MAPBAND.map(([, c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}<span><i class="ring"></i>92 ground not yet visited</span></div></div>` +
+      `<div class="gm-wrap" id="gmWrap"><div class="gm-load">Loading map…</div></div>` +
+      `<h3 class="sec">Still to visit for the 92 (${todo.length})</h3>` +
+      [...new Set(todo.map((g) => g.league))]
+        .map(
+          (lg) =>
+            `<div class="gm-todo"><b>${E(lg)}</b>${todo
+              .filter((g) => g.league === lg)
+              .map((g) => `<span class="gm-chip" data-gmfocus="${EA(g.stadium)}">${crest(g.club)}${E(g.club)} <span class="sub">${E(g.stadium)}</span></span>`)
+              .join("")}</div>`,
+        )
+        .join("") +
+      (unplaced.length ? `<p class="sub">Not on the map yet (no position in data/grounds-geo.json): ${unplaced.map(E).join(", ")}</p>` : "")
+    );
+    function distMiles(a, b) {
+      let r = Math.PI / 180,
+        x = Math.sin(((b[0] - a[0]) * r) / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(((b[1] - a[1]) * r) / 2) ** 2;
+      return 3958.8 * 2 * Math.asin(Math.sqrt(x));
+    }
+  }
+  function drawMap() {
+    let wrap = $("gmWrap");
+    if (!wrap) return;
+    if (!MAPSHAPES) {
+      fetch("assets/map/shapes.json")
+        .then((r) => r.json())
+        .then((s) => ((MAPSHAPES = s), drawMap()))
+        .catch(() => (wrap.innerHTML = '<p class="sub">The map outline could not be loaded.</p>'));
+      return;
+    }
+    let V = MAPSHAPES[mapZone],
+      geo = GEO || {},
+      merc = (lat) => (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)),
+      k = V.w / (V.lon[1] - V.lon[0]),
+      y0 = merc(V.lat[1]),
+      P = ([lat, lon]) => [(lon - V.lon[0]) * k, (y0 - merc(lat)) * k],
+      inView = ([x, y]) => x >= -5 && y >= -5 && x <= V.w + 5 && y <= V.h + 5,
+      visits = {};
+    DB.matches.forEach((m) => {
+      let v = (visits[m.stadium] ||= { n: 0, ms: [] });
+      v.n++;
+      v.ms.push(m);
+    });
+    let g92 = Object.fromEntries(DB.grounds.map((g) => [g.stadium, g])),
+      scale = mapZone === "uk" ? 1 : 0.8,
+      dots = [],
+      rings = [];
+    for (let st of new Set([...Object.keys(visits), ...Object.keys(g92)])) {
+      if (!geo[st]) continue;
+      let p = P(geo[st]);
+      if (!inView(p)) continue;
+      let v = visits[st];
+      if (v) dots.push({ st, p, n: v.n, ms: v.ms.sort((a, b) => a.iso.localeCompare(b.iso)) });
+      else rings.push({ st, p, g: g92[st] });
+    }
+    dots.sort((a, b) => b.n - a.n);
+    let off = mapZone === "europe" ? Object.keys(visits).filter((st) => geo[st] && !inView(P(geo[st]))) : [];
+    let band = (n) => [...MAPBAND].reverse().find((b) => n >= b[0]),
+      tip = (d) =>
+        d.n
+          ? `${d.st}\n${d.n} visit${d.n === 1 ? "" : "s"} · first ${d.ms[0].date}${d.n > 1 ? " · last " + d.ms[d.n - 1].date : ""}`
+          : `${d.st} (${d.g.club})\nNot visited yet`;
+    wrap.innerHTML =
+      `<svg class="gm-svg" viewBox="0 0 ${V.w} ${V.h}" role="img" aria-label="Map of grounds visited">` +
+      `<rect width="${V.w}" height="${V.h}" class="gm-sea"/>` +
+      V.shapes.map((s) => `<path d="${s.d}" class="gm-land${/United Kingdom|Ireland/.test(s.n) && mapZone === "europe" ? " uk" : ""}"><title>${E(s.n)}</title></path>`).join("") +
+      rings
+        .map((d) => `<g class="gm-pt todo" data-groundlink="${EA(d.st)}" data-st="${EA(d.st)}" data-tip="${EA(tip(d))}"><circle cx="${d.p[0].toFixed(1)}" cy="${d.p[1].toFixed(1)}" r="${(5.5 * scale).toFixed(1)}"/></g>`)
+        .join("") +
+      dots
+        .map((d) => {
+          let r = (5.5 + Math.min(11, 2 * Math.sqrt(d.n - 1))) * scale;
+          return `<g class="gm-pt" data-groundlink="${EA(d.st)}" data-st="${EA(d.st)}" data-tip="${EA(tip(d))}"><circle cx="${d.p[0].toFixed(1)}" cy="${d.p[1].toFixed(1)}" r="${r.toFixed(1)}" fill="${band(d.n)[1]}"/></g>`;
+        })
+        .join("") +
+      `</svg><div class="gm-tip" id="gmTip"></div>` +
+      (off.length ? `<p class="sub gm-note">Off the edge of this view: ${off.map(E).join(", ")}.</p>` : "");
+    let t = $("gmTip"),
+      svg = wrap.querySelector("svg");
+    svg.onmousemove = (e) => {
+      let g = e.target.closest(".gm-pt");
+      if (!g) return (t.style.display = "none");
+      let b = wrap.getBoundingClientRect();
+      t.textContent = g.dataset.tip;
+      t.style.display = "block";
+      t.style.left = Math.min(e.clientX - b.left + 14, b.width - 240) + "px";
+      t.style.top = e.clientY - b.top + 14 + "px";
+    };
+    svg.onmouseleave = () => (t.style.display = "none");
   }
   // ---- Upcoming away fixtures and historic grounds (Teams & Grounds tab)
   const MONTHS = {
@@ -1072,10 +1211,26 @@ function start() {
     if (v === "clubs") $("gb").innerHTML = clubsView();
     else if (v === "grounds") $("gb").innerHTML = groundsView();
     else if (v === "historic") $("gb").innerHTML = historicView();
+    else if (v === "map") ($("gb").innerHTML = mapView()), drawMap();
     else $("gb").innerHTML = upcomingView();
     sort($("gb"));
   }
   $("grounds").onclick = (e) => {
+    let z = e.target.closest("[data-gmz]");
+    if (z) return (mapZone = z.dataset.gmz), z.parentNode.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === z)), drawMap();
+    let f = e.target.closest("[data-gmfocus]");
+    if (f) {
+      let show = () => {
+        let pt = $("gmWrap").querySelector(`.gm-pt[data-st="${CSS.escape(f.dataset.gmfocus)}"]`);
+        if (!pt) return;
+        $("gmWrap").querySelectorAll(".gm-pt.focus").forEach((x) => x.classList.remove("focus"));
+        pt.classList.add("focus");
+        pt.parentNode.appendChild(pt);
+        $("gmWrap").scrollIntoView({ behavior: "smooth", block: "center" });
+      };
+      if (mapZone !== "uk") (mapZone = "uk"), $("gb").querySelectorAll("[data-gmz]").forEach((x) => x.classList.toggle("on", x.dataset.gmz === "uk")), drawMap();
+      return show();
+    }
     let b = e.target.closest("[data-g]");
     if (b) go({ v: "grounds", s: b.dataset.g });
   };
@@ -3517,8 +3672,12 @@ Promise.all([
   fetch("data/photos.json", { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null),
+  fetch("data/grounds-geo.json", { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null),
 ])
-  .then(([d, f, c, so, gp, mp]) => {
+  .then(([d, f, c, so, gp, mp, geo]) => {
+    if (geo?.grounds) GEO = geo.grounds;
     if (mp?.matches) MPHOTOS = mp.matches;
     if (so?.shootouts) SHOOTOUTS = so.shootouts;
     if (gp?.grounds) GPHOTOS = gp.grounds;
