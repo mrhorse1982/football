@@ -52,6 +52,9 @@ COV = "Coventry City"
 TEAM_RENAMES = {
     "Coventry City CC": "Coventry City U21",  # Carl, 14 Dec 2026
     "Aston Villa CC": "Aston Villa U21",  # Carl, 14 Dec 2026
+    # Goal Events names the team "Espanyol" but the Visit Log says "RCD Espanyol"
+    # (MATCH-000373), which hid Fernandez's goal from the scoreboard; Carl, 21 Dec 2026
+    "Espanyol": "RCD Espanyol",
 }
 # Site spelling for a player whose workbook name is wrong (fixes typos without
 # touching the workbook). Applied to line-ups, goals and cards on every rebuild.
@@ -256,6 +259,10 @@ def build_matches(wb, previous):
             p["name"] = PLAYER_RENAMES.get(p["name"], p["name"])
         for e in m["events"]:
             e["player"] = PLAYER_RENAMES.get(e["player"], e["player"])
+            if e["team"] not in (m["home"], m["away"]):
+                print(f"WARNING {m['id']}: event team {e['team']!r} is neither "
+                      f"{m['home']!r} nor {m['away']!r}; it won't show on the "
+                      "scoreboard. Add it to TEAM_RENAMES.")
     split_players(matches, prev_off)
     return matches
 
