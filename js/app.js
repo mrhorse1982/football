@@ -3102,10 +3102,117 @@ function start() {
         .join("")}</td></tr>`,
     );
   });
+  // ---- Season trend charts (Statistics › Seasons): Coventry first-team games only, as for all season figures.
+  function svgTrend(title, cats, series, opts = {}) {
+    let W = 560,
+      H = 230,
+      L = 38,
+      R = 10,
+      T = 12,
+      B = 44,
+      n = cats.length,
+      bw = (W - L - R) / n,
+      x = (i) => L + bw * (i + 0.5),
+      bars = series.filter((s) => s.type === "bar"),
+      lines = series.filter((s) => s.type !== "bar"),
+      stackMax = Math.max(0, ...cats.map((_, i) => bars.reduce((a, s) => a + (s.v[i] || 0), 0))),
+      lineMax = Math.max(0, ...lines.flatMap((s) => s.v.filter((v) => v != null))),
+      [max, div] = niceScale(opts.max ?? Math.max(stackMax, lineMax)),
+      y = (v) => T + (H - T - B) * (1 - v / max),
+      fmt = opts.fmt || ((v) => v.toLocaleString()),
+      ticks = Array.from({ length: div + 1 }, (_, i) => (i * max) / div),
+      out = ticks
+        .map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" class="tg"/><text x="${L - 5}" y="${y(t) + 3}" class="ty">${fmt(t, true)}</text>`)
+        .join("");
+    cats.forEach((c, i) => {
+      let base = 0;
+      bars.forEach((s) => {
+        let v = s.v[i] || 0;
+        if (v)
+          out += `<rect x="${x(i) - bw * 0.36}" width="${bw * 0.72}" y="${y(base + v)}" height="${y(base) - y(base + v)}" fill="${s.c}" rx="2"><title>${c} · ${s.name}: ${fmt(v)}</title></rect>`;
+        base += v;
+      });
+      out += `<text class="tx" transform="translate(${x(i) + 3},${H - B + 12}) rotate(-50)">${c.replace(/^(19|20)(\d\d)\/(\d\d)$/, "$2/$3")}</text>`;
+    });
+    if (opts.avg != null)
+      out += `<line x1="${L}" x2="${W - R}" y1="${y(opts.avg)}" y2="${y(opts.avg)}" class="tavg"/><text x="${L + 4}" y="${y(opts.avg) - 4}" class="tavgl">average ${fmt(opts.avg)}</text>`;
+    lines.forEach((s) => {
+      let pts = s.v.map((v, i) => (v == null ? null : [x(i), y(v), v, i])).filter(Boolean);
+      out += `<polyline points="${pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}" fill="none" stroke="${s.c}" stroke-width="2.2" stroke-linejoin="round"/>`;
+      out += pts
+        .map(
+          ([px, py, v, i]) =>
+            `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${s.weak?.[i] ? 3 : 4}" fill="${s.weak?.[i] ? "#fff" : s.c}" stroke="${s.c}" stroke-width="2"><title>${cats[i]} · ${s.name}: ${fmt(v)}${s.note?.[i] || ""}</title></circle>`,
+        )
+        .join("");
+    });
+    return `<div class="chart trend"><div class="chart-head"><h3>${title}</h3><div class="legend">${series.map((s) => `<span><i style="background:${s.c}"></i>${s.name}</span>`).join("")}</div></div><svg viewBox="0 0 ${W} ${H}" class="tsvg">${out}</svg>${opts.foot ? `<div class="sub">${opts.foot}</div>` : ""}</div>`;
+    // axis top and number of gridlines, so the steps are round numbers (10, 20, 250, 1,000...)
+    function niceScale(v) {
+      if (v <= 0) return [1, 4];
+      let best;
+      for (let d of [4, 5, 6]) {
+        let raw = v / d,
+          p = 10 ** Math.floor(Math.log10(raw)),
+          step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= raw - 1e-9);
+        if (!best || step * d < best[0]) best = [step * d, d];
+      }
+      return best;
+    }
+  }
+  function seasonTrends() {
+    let rows = [...seasonRows].filter((r) => r.g).sort((a, b) => a.s.localeCompare(b.s)),
+      cats = rows.map((r) => r.s),
+      ms = (s) => senior.filter((m) => m.season === s),
+      neutral = (m) => m.stadium === "Wembley Stadium",
+      home = rows.map((r) => ms(r.s).filter((m) => m.home === "Coventry City" && !neutral(m)).length),
+      away = rows.map((r) => ms(r.s).filter((m) => m.away === "Coventry City" && !neutral(m)).length),
+      wem = rows.map((r) => ms(r.s).filter(neutral).length),
+      miles = rows.map((r) => ms(r.s).reduce((a, m) => a + (+m.miles || 0), 0)),
+      weak = rows.map((r) => r.g < 5),
+      tot = tally(senior),
+      allMiles = miles.reduce((a, b) => a + b, 0),
+      best = [...rows].filter((r) => r.g >= 10).sort((a, b) => b.pct - a.pct)[0],
+      busiest = [...rows].sort((a, b) => b.g - a.g)[0],
+      far = rows[miles.indexOf(Math.max(...miles))],
+      pc = (v) => Math.round(100 * v) + "%";
+    return (
+      `<div class="cards stat-cards c4">` +
+      [
+        ["📅", busiest.s, `busiest season · ${busiest.g} games`],
+        ["🏆", best ? best.s : "–", best ? `best win rate (10+ games) · ${pc(best.pct)}` : ""],
+        ["🚗", far.s, `most miles · ${Math.max(...miles).toLocaleString()}`],
+        ["🛣️", allMiles.toLocaleString(), "miles to Coventry games in all"],
+      ]
+        .map(([i, b, s]) => `<div class="card"><span class="ico">${i}</span><div><div class="big">${b}</div><div class="sub">${s}</div></div></div>`)
+        .join("") +
+      `</div><div class="chart-grid">` +
+      svgTrend("Games I went to", cats, [
+        { name: "Home", type: "bar", c: "#1a6f9f", v: home },
+        { name: "Away", type: "bar", c: "#6cc4ea", v: away },
+        { name: "Wembley", type: "bar", c: "#e0b020", v: wem },
+      ]) +
+      svgTrend("Win rate", cats, [{ name: "Win %", c: "#3aa655", v: rows.map((r) => r.pct), weak }], {
+        max: 1,
+        avg: tot.pct,
+        fmt: (v) => Math.round(v * 100) + "%",
+        foot: "Hollow points are seasons with fewer than 5 games, so treat them with care.",
+      }) +
+      svgTrend("Goals per game", cats, [
+        { name: "Scored", c: "#3aa655", v: rows.map((r) => r.gf / r.g), weak },
+        { name: "Conceded", c: "#d9534f", v: rows.map((r) => r.ga / r.g), weak },
+      ], { max: 5, fmt: (v, axis) => (axis ? String(v) : v.toFixed(2)) }) +
+      svgTrend("Miles travelled", cats, [{ name: "Miles", type: "bar", c: "#8e5cc9", v: miles }], {
+        foot: "Round-trip estimate from the workbook's Miles column.",
+      }) +
+      `</div>`
+    );
+  }
   function stats(v = "overview") {
     if (v === "overview") $("statBody").innerHTML = statsOverview();
     else if (v === "seasons")
       $("statBody").innerHTML =
+        seasonTrends() +
         seasonChart() +
         T(
           ["Season", ...RECORD_HEAD.slice(1)],
