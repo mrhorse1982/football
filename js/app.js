@@ -3441,6 +3441,123 @@ function start() {
     let sm = e.target.closest("details.match > summary");
     if (sm && !e.target.closest("[data-teamlink]") && openMatch(sm.parentNode.id)) e.preventDefault();
   });
+  // ---- One search box in the menu bar: finds any player, team, ground, competition or match from any page.
+  // Press / to jump to it, arrow keys to move, Enter to open.
+  (function siteSearch() {
+    const fold = (s) =>
+      String(s)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[ıİ]/g, "i")
+        .replace(/[đĐ]/g, "d")
+        .replace(/[øØ]/g, "o")
+        .replace(/ß/g, "ss")
+        .toLowerCase()
+        .replace(/ \(b\. \d{4}\)/, "");
+    let teamN = {},
+      groundN = {},
+      compN = {};
+    DB.matches.forEach((m) => {
+      teamN[m.home] = (teamN[m.home] || 0) + 1;
+      teamN[m.away] = (teamN[m.away] || 0) + 1;
+      groundN[m.stadium] = (groundN[m.stadium] || 0) + 1;
+      let k = cKey(m);
+      compN[k] = (compN[k] || 0) + 1;
+    });
+    DB.grounds.forEach((g) => (groundN[g.stadium] ||= 0));
+    const IDX = [
+      ...DB.players.map((p) => ({ k: "player", name: p.name, n: p.cov.length + p.opp.length, sub: (n) => `${n} game${n === 1 ? "" : "s"} seen`, go: { v: "player", a: p.name } })),
+      ...Object.entries(teamN).map(([t, n]) => ({ k: "team", name: t, n, sub: (n) => `${n} game${n === 1 ? "" : "s"}`, go: { v: "teams", q: t }, icon: crest(t) })),
+      ...Object.entries(groundN).map(([g, n]) => ({ k: "ground", name: g, n, sub: (n) => (n ? `${n} visit${n === 1 ? "" : "s"}` : "not visited yet"), go: { v: "ground", a: g } })),
+      ...Object.entries(compN).map(([c, n]) => ({ k: "comp", name: c, n, sub: (n) => `${n} game${n === 1 ? "" : "s"}`, go: { v: "comp", a: c } })),
+    ].map((x) => ({ ...x, f: fold(x.name) }));
+    const MIDX = DB.matches.map((m) => ({ m, f: fold(`${m.home} ${m.away} ${m.date} ${m.season} ${compLabel(m)} ${m.stadium} ${m.id}`) }));
+    const KIND = { player: ["👕", "Players"], team: ["🛡️", "Teams"], ground: ["🏟️", "Grounds"], comp: ["🏆", "Competitions"], match: ["⚽", "Matches"] };
+    $("nav").querySelector(".add").insertAdjacentHTML(
+      "beforebegin",
+      `<div class="ss" id="ss"><input id="ssq" type="search" placeholder="Search players, teams, grounds, games…" autocomplete="off" aria-label="Search the site"><kbd>/</kbd><div class="ss-res hide" id="ssr" role="listbox"></div></div>`,
+    );
+    let q = $("ssq"),
+      res = $("ssr"),
+      hits = [],
+      sel = 0;
+    function find(text) {
+      let t = fold(text).trim(),
+        toks = t.split(/\s+/).filter(Boolean);
+      if (!t) return [];
+      let score = (x) => {
+          if (x.f === t) return 1000;
+          if (x.f.startsWith(t)) return 500;
+          if (x.f.split(/[\s-]+/).some((w) => w.startsWith(t))) return 300;
+          if (toks.every((w) => x.f.includes(w))) return 100;
+          return 0;
+        },
+        out = [];
+      for (let k of ["team", "player", "ground", "comp"]) {
+        out.push(
+          ...IDX.filter((x) => x.k === k)
+            .map((x) => [score(x), x])
+            .filter((s) => s[0])
+            .sort((a, b) => b[0] - a[0] || b[1].n - a[1].n || a[1].name.localeCompare(b[1].name))
+            .slice(0, k === "player" ? 6 : 4)
+            .map((s) => ({ ...s[1], s: s[0] })),
+        );
+      }
+      // matches: every word must appear (e.g. "villa 2026", "barcelona", "boxing day" won't, "26 dec" will)
+      if (toks.length > 1 || /\d/.test(t) || out.length < 3)
+        out.push(
+          ...MIDX.filter((x) => toks.every((w) => x.f.includes(w)))
+            .sort((a, b) => b.m.iso.localeCompare(a.m.iso))
+            .slice(0, 5)
+            .map(({ m }) => ({ k: "match", name: `${m.home} ${m.hs}–${m.as} ${m.away}`, sub: () => `${m.date} · ${compLabel(m)}`, go: { v: "match", a: m.id }, m })),
+        );
+      return out;
+    }
+    function show() {
+      hits = find(q.value);
+      sel = 0;
+      if (!q.value.trim()) return res.classList.add("hide");
+      let last = "";
+      res.innerHTML = hits.length
+        ? hits
+            .map((h, i) => {
+              let head = h.k !== last ? `<div class="ss-h">${KIND[h.k][1]}</div>` : "";
+              last = h.k;
+              let ic = h.k === "team" ? crest(h.name) : h.k === "match" ? `${crest(h.m.home)}${crest(h.m.away)}` : `<span class="ss-i">${KIND[h.k][0]}</span>`;
+              return `${head}<div class="ss-row${i === sel ? " on" : ""}" data-ssi="${i}" role="option">${ic}<span><b>${E(h.name)}</b><span class="sub">${E(h.sub(h.n))}</span></span></div>`;
+            })
+            .join("")
+        : `<div class="ss-none">Nothing found for “${E(q.value)}”</div>`;
+      res.classList.remove("hide");
+    }
+    function pick(i) {
+      let h = hits[i];
+      if (!h) return;
+      res.classList.add("hide");
+      q.value = "";
+      q.blur();
+      go(h.go);
+    }
+    q.addEventListener("input", show);
+    q.addEventListener("focus", () => q.value && show());
+    q.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        sel = (sel + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % Math.max(1, hits.length);
+        res.querySelectorAll(".ss-row").forEach((r) => r.classList.toggle("on", +r.dataset.ssi === sel));
+        res.querySelector(".ss-row.on")?.scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter") pick(sel);
+      else if (e.key === "Escape") res.classList.add("hide"), q.blur();
+    });
+    res.addEventListener("mousedown", (e) => {
+      let r = e.target.closest("[data-ssi]");
+      if (r) e.preventDefault(), pick(+r.dataset.ssi);
+    });
+    q.addEventListener("blur", () => setTimeout(() => res.classList.add("hide"), 150));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) e.preventDefault(), q.focus();
+    });
+  })();
   // ---- Match page: every game gets its own page, opened from any match card or link
   const ALLM = [...DB.matches].sort((a, b) => a.iso.localeCompare(b.iso) || a.id.localeCompare(b.id));
   function openMatch(id) {
