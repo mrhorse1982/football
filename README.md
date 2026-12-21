@@ -49,3 +49,15 @@ on the ground page (all my photos taken there) and as a 📷 count on match list
 The script turns each photo the right way up, shrinks it to 1280px (about 190 KB) plus a small thumbnail,
 removes the EXIF data (location, phone details), saves them in `assets/photos/<match id>/` and lists them in
 `data/photos.json`. Commit both. Keep the whole repository under about 1 GB (roughly 5,000 photos).
+
+### Easier way: the photos inbox
+
+Instead of looking up match IDs, drop photos into a `photos-inbox` folder here, in a sub-folder named by
+the date of the game (`photos-inbox/2026-12-19` or `photos-inbox/2026-12-19 Bournemouth`), then run
+
+    python scripts/add_photos.py --inbox
+
+Each folder goes to the game logged on that date. Photos straight off the phone can go loose in
+`photos-inbox` and are matched by the date they were taken. If two games were on the same day, add a team
+name to the folder. Added photos move to `photos-inbox/_added`; anything it can't match stays put and is
+listed with the reason. The inbox itself is never uploaded to GitHub.
