@@ -58,6 +58,67 @@ let CRESTS = {};
 let SHOOTOUTS = {};
 // data/grounds-photos.json: one free-licence stadium photo per ground (Wikimedia Commons), with credit (hand-kept, optional)
 let GPHOTOS = {};
+// data/photos.json: Carl's own photos from each match (made by scripts/add_photos.py, optional)
+let MPHOTOS = {};
+// Small camera tag for match lists: shows how many of my photos a game has
+function pcam(m) {
+  let n = (MPHOTOS[m.id] || []).length;
+  return n ? ` <span class="pcam" title="${n} of my photos">📷 ${n}</span>` : "";
+}
+// Photo grid; each thumbnail opens the full-size viewer (lightbox) for its group
+// (limit: show that many, with a button to show the rest; used on ground pages, which can gather hundreds)
+function photoGrid(list, group, limit = Infinity) {
+  return `<div class="ph-grid${list.length > limit ? " ph-cut" : ""}">${list
+    .map(
+      (p, i) =>
+        `<button class="ph-th" data-lb="${EA(group)}" data-i="${i}" title="${EA(p.label || p.caption || "Open photo")}"><img src="${EA(p.thumb || p.src)}" alt="${EA(p.caption || "My photo")}" loading="lazy">${p.label ? `<span>${E(p.label)}</span>` : ""}</button>`,
+    )
+    .join("")}</div>${list.length > limit ? `<button class="btn ph-more" onclick="this.previousElementSibling.classList.remove('ph-cut');this.remove()">Show all ${list.length} photos</button>` : ""}`;
+}
+let LB = { groups: {}, list: [], i: 0 };
+function lbShow(i) {
+  let n = LB.list.length,
+    p = LB.list[(LB.i = (i + n) % n)],
+    box = document.getElementById("lb");
+  box.querySelector("img").src = p.src;
+  box.querySelector(".lb-cap").innerHTML =
+    `${p.caption ? E(p.caption) + " · " : ""}${p.label ? E(p.label) + " · " : ""}${LB.i + 1} of ${n}${p.match ? ` · <a href="#${EA(p.match)}">Open match</a>` : ""}`;
+}
+function lbOpen(group, i) {
+  LB.list = LB.groups[group] || [];
+  if (!LB.list.length) return;
+  let box = document.getElementById("lb");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "lb";
+    box.innerHTML =
+      '<button class="lb-x" aria-label="Close">✕</button><button class="lb-p" aria-label="Previous">‹</button><figure><img alt="My photo"><figcaption class="lb-cap"></figcaption></figure><button class="lb-n" aria-label="Next">›</button>';
+    document.body.appendChild(box);
+    box.addEventListener("click", (e) => {
+      if (e.target.closest(".lb-p")) lbShow(LB.i - 1);
+      else if (e.target.closest(".lb-n")) lbShow(LB.i + 1);
+      else if (e.target.closest(".lb-x") || e.target === box || e.target.closest("a")) lbClose();
+    });
+  }
+  box.classList.add("on");
+  document.body.classList.add("lb-open");
+  lbShow(i);
+}
+function lbClose() {
+  document.getElementById("lb")?.classList.remove("on");
+  document.body.classList.remove("lb-open");
+}
+document.addEventListener("click", (e) => {
+  let b = e.target.closest("[data-lb]");
+  if (b) lbOpen(b.dataset.lb, +b.dataset.i);
+});
+document.addEventListener("keydown", (e) => {
+  if (!document.getElementById("lb")?.classList.contains("on")) return;
+  if (e.key === "Escape") lbClose();
+  else if (e.key === "ArrowLeft") lbShow(LB.i - 1);
+  else if (e.key === "ArrowRight") lbShow(LB.i + 1);
+});
+window.addEventListener("hashchange", lbClose);
 const CRESTS_ON = !/[?&]crests=off/.test(location.search);
 const CLUB_COLOURS = {
   "Coventry City": ["#6cabdd", "#fff"],
@@ -247,7 +308,7 @@ function start() {
     return `<div class="teamline"><h3>${crest(t)}${E(t)}</h3><h4>Starting XI</h4>${s.map((x) => `<div class="player"><span>${pLink(x)}</span><span>${x.off ? "🔽 " + E(x.off) + (/^\d/.test(x.off) ? "′" : "") : x.kind === "cov" ? E(x.minutes) + " min" : "90 min"}</span></div>`).join("") || "<p>Lineup not recorded.</p>"}<h4>Substitutes</h4>${[...u, ...n].map((x) => `<div class="player"><span>${pLink(x)}</span><span>${String(x.role).includes("Used") ? (x.on || x.kind === "cov" ? "🔼 " + E(x.on || Math.max(0, 90 - (+x.minutes || 0))) + "′" : "🔼 Used") : "Unused"}</span></div>`).join("") || "<p>No bench recorded.</p>"}</div>`;
   }
   function card(m) {
-    return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b><br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
+    return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
   }
   const TAB_ICONS = { home: "🏠", seasons: "📅", teams: "🛡️", grounds: "🏟️", players: "👕", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
   const tabs = [
@@ -1193,7 +1254,7 @@ function start() {
           r = res(x),
           gl = gByMatch[x.id] || 0,
           used = on(x);
-        return `<a class="pm-row ${used ? r : "bench"}" href="#${x.id}"><span class="pm-date">${E(nice(m.iso))}<span class="sub">${E(m.competition || "")}</span></span><span class="pm-t mh">${E(m.home || x.team)}${crest(m.home || x.team)}</span><span class="pm-score">${m.home ? `${m.hs}–${m.as}` : "v"}</span><span class="pm-t">${crest(m.away || x.opp)}${E(m.away || x.opp)}</span><span class="pm-role">${gl ? `<span class="pm-goal">${"⚽".repeat(Math.min(gl, 4))}</span>` : ""}<span class="tag ${used ? "" : "gone"}">${E(x.role)}</span>${used && r ? `<span class="chip ${r}">${r}</span>` : ""}</span></a>`;
+        return `<a class="pm-row ${used ? r : "bench"}" href="#${x.id}"><span class="pm-date">${E(nice(m.iso))}${pcam(m)}<span class="sub">${E(m.competition || "")}</span></span><span class="pm-t mh">${E(m.home || x.team)}${crest(m.home || x.team)}</span><span class="pm-score">${m.home ? `${m.hs}–${m.as}` : "v"}</span><span class="pm-t">${crest(m.away || x.opp)}${E(m.away || x.opp)}</span><span class="pm-role">${gl ? `<span class="pm-goal">${"⚽".repeat(Math.min(gl, 4))}</span>` : ""}<span class="tag ${used ? "" : "gone"}">${E(x.role)}</span>${used && r ? `<span class="chip ${r}">${r}</span>` : ""}</span></a>`;
       };
     tab("player");
     $("nav").querySelector('[data-t="players"]')?.classList.add("on");
@@ -3097,7 +3158,7 @@ function start() {
           ? `<a class="mp-nav ${dir}" href="#${x.id}"><span class="sub">${dir === "prev" ? "← Previous game I saw" : "Next game I saw →"}</span><b>${E(x.home)} ${x.hs}–${x.as} ${E(x.away)}</b><span class="sub">${E(nice(x.iso))}</span></a>`
           : "<span></span>",
       mrow = (x) =>
-        `<a class="pm-row ${x.cov ? x.wdl : ""}" href="#${x.id}"><span class="pm-date">${E(nice(x.iso))}<span class="sub">${E(compLabel(x))}</span></span><span class="pm-t mh">${E(x.home)}${crest(x.home)}</span><span class="pm-score">${x.hs}–${x.as}</span><span class="pm-t">${crest(x.away)}${E(x.away)}</span><span class="pm-role"><span class="sub">${E(x.stadium)}</span>${x.cov ? `<span class="chip ${x.wdl}">${x.wdl}</span>` : ""}</span></a>`;
+        `<a class="pm-row ${x.cov ? x.wdl : ""}" href="#${x.id}"><span class="pm-date">${E(nice(x.iso))}${pcam(x)}<span class="sub">${E(compLabel(x))}</span></span><span class="pm-t mh">${E(x.home)}${crest(x.home)}</span><span class="pm-score">${x.hs}–${x.as}</span><span class="pm-t">${crest(x.away)}${E(x.away)}</span><span class="pm-role"><span class="sub">${E(x.stadium)}</span>${x.cov ? `<span class="chip ${x.wdl}">${x.wdl}</span>` : ""}</span></a>`;
     [m, ...h2h].forEach((x) => {
       let hs = x.home === m.home ? +x.hs : +x.as,
         as = x.home === m.home ? +x.as : +x.hs;
@@ -3108,6 +3169,10 @@ function start() {
       `<div class="mp-hero t-${tone}"><div class="mp-meta">${compLink(m, m.competition)}${m.round ? " · " + E(m.round) : ""}</div><div class="mp-board"><div class="mp-team">${crest(m.home, "xl")}<b>${teamLink(m.home)}</b><span class="mp-sc">${scorers(m.home)}</span></div><div class="mp-score">${m.hs}<span>–</span>${m.as}${m.shootout ? `<div class="mp-pens">${E(m.shootout)}</div>` : ""}${m.cov ? `<div class="mp-res">${{ W: "Coventry won", D: "Draw", L: "Coventry lost" }[m.wdl] || ""}</div>` : ""}</div><div class="mp-team">${crest(m.away, "xl")}<b>${teamLink(m.away)}</b><span class="mp-sc">${scorers(m.away)}</span></div></div><div class="mp-meta">${E(nice(m.iso))}${m.kickoff ? " · " + E(m.kickoff) : ""} · ${gLink(m.stadium)}, ${E(m.location)}</div></div>` +
       `<div class="mp-facts">${fact("Attendance", +m.attendance ? Number(m.attendance).toLocaleString() : "")}${fact("Referee", E(m.referee || ""))}${fact("My game number", `${i + 1} of ${ALLM.length}`)}${fact("Visit to this ground", nGround === 1 ? "First ever ⭐" : `${nGround}${["th", "st", "nd", "rd"][(nGround % 100 > 10 && nGround % 100 < 14) || nGround % 10 > 3 ? 0 : nGround % 10]}`)}${fact("Round trip", +m.miles ? `${Number(m.miles).toLocaleString()} miles` : "")}</div>` +
       shootout() +
+      (MPHOTOS[m.id]?.length
+        ? ((LB.groups[m.id] = MPHOTOS[m.id]),
+          `<h3 class="sec">📷 My photos (${MPHOTOS[m.id].length})</h3>${photoGrid(MPHOTOS[m.id], m.id)}`)
+        : "") +
       `<div class="mp-cols"><div><h3 class="sec">Match timeline</h3><div class="mp-tl">${
         evs
           .map((x) => {
@@ -3183,12 +3248,17 @@ function start() {
       loc = ms[0]?.location || g.city || "",
       dec = t.W + t.D + t.L,
       row = (m) =>
-        `<a class="pm-row ${m.cov ? m.wdl : ""}" href="#${m.id}"><span class="pm-date">${E(nice(m.iso))}<span class="sub">${E(compLabel(m))}</span></span><span class="pm-t mh">${E(m.home)}${crest(m.home)}</span><span class="pm-score">${m.hs}–${m.as}</span><span class="pm-t">${crest(m.away)}${E(m.away)}</span><span class="pm-role">${+m.attendance ? `<span class="sub">${Number(m.attendance).toLocaleString()}</span>` : ""}${m.cov ? `<span class="chip ${m.wdl}">${m.wdl}</span>` : ""}</span></a>`,
+        `<a class="pm-row ${m.cov ? m.wdl : ""}" href="#${m.id}"><span class="pm-date">${E(nice(m.iso))}${pcam(m)}<span class="sub">${E(compLabel(m))}</span></span><span class="pm-t mh">${E(m.home)}${crest(m.home)}</span><span class="pm-score">${m.hs}–${m.as}</span><span class="pm-t">${crest(m.away)}${E(m.away)}</span><span class="pm-role">${+m.attendance ? `<span class="sub">${Number(m.attendance).toLocaleString()}</span>` : ""}${m.cov ? `<span class="chip ${m.wdl}">${m.wdl}</span>` : ""}</span></a>`,
       rec = (label, m, note) =>
         m
           ? `<a class="gp-rec" href="#${m.id}"><span class="sub">${label}</span><b>${E(m.home)} ${m.hs}–${m.as} ${E(m.away)}</b><span class="sub">${E(nice(m.iso))}${note ? " · " + note : ""}</span></a>`
           : "",
       nextUp = (DB.upcoming || []).find((x) => x.ground === st && parseDay(x.date) >= new Date().setHours(0, 0, 0, 0));
+    // My own match photos from every game here, newest game first (opened in the viewer)
+    let gPics = newest.flatMap((m) =>
+      (MPHOTOS[m.id] || []).map((p) => ({ ...p, label: `${nice(m.iso)} · ${m.home} ${m.hs}–${m.as} ${m.away}`, match: m.id })),
+    );
+    LB.groups["g:" + st] = gPics;
     tab("ground");
     $("nav").querySelector('[data-t="grounds"]')?.classList.add("on");
     let ph = GPHOTOS[st],
@@ -3229,6 +3299,9 @@ function start() {
                 `<a class="fchip ${m.wdl}" href="#${m.id}" title="${EA(m.date)} · ${E(m.home)} ${m.hs}–${m.as} ${E(m.away)}">${m.wdl}</a>`,
             )
             .join("")}</div><span class="sub">oldest → newest</span></div>`
+        : "") +
+      (gPics.length
+        ? `<h3 class="sec">📷 My photos here (${gPics.length})</h3>${photoGrid(gPics, "g:" + st, 21)}`
         : "") +
       (ms.length
         ? `<div class="pp-cols"><div>` +
@@ -3316,7 +3389,7 @@ function start() {
       intl = isIntlComp(compName(every[0] || {})),
       seasonsIn = [...group(ms, (m) => m.season)],
       row = (m) =>
-        `<a class="pm-row ${m.cov ? m.wdl : ""}" href="#${m.id}"><span class="pm-date">${E(nice(m.iso))}<span class="sub">${E(m.round || compLabel(m))}</span></span><span class="pm-t mh">${E(m.home)}${crest(m.home)}</span><span class="pm-score">${m.hs}–${m.as}</span><span class="pm-t">${crest(m.away)}${E(m.away)}</span><span class="pm-role"><span class="sub">${E(m.stadium)}</span>${m.cov ? `<span class="chip ${m.wdl}">${m.wdl}</span>` : ""}</span></a>`,
+        `<a class="pm-row ${m.cov ? m.wdl : ""}" href="#${m.id}"><span class="pm-date">${E(nice(m.iso))}${pcam(m)}<span class="sub">${E(m.round || compLabel(m))}</span></span><span class="pm-t mh">${E(m.home)}${crest(m.home)}</span><span class="pm-score">${m.hs}–${m.as}</span><span class="pm-t">${crest(m.away)}${E(m.away)}</span><span class="pm-role"><span class="sub">${E(m.stadium)}</span>${m.cov ? `<span class="chip ${m.wdl}">${m.wdl}</span>` : ""}</span></a>`,
       rec = (label, m, note) =>
         m
           ? `<a class="gp-rec" href="#${m.id}"><span class="sub">${label}</span><b>${E(m.home)} ${m.hs}–${m.as} ${E(m.away)}</b><span class="sub">${E(nice(m.iso))}${note ? " · " + note : ""}</span></a>`
@@ -3441,8 +3514,12 @@ Promise.all([
   fetch("data/grounds-photos.json", { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null),
+  fetch("data/photos.json", { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null),
 ])
-  .then(([d, f, c, so, gp]) => {
+  .then(([d, f, c, so, gp, mp]) => {
+    if (mp?.matches) MPHOTOS = mp.matches;
     if (so?.shootouts) SHOOTOUTS = so.shootouts;
     if (gp?.grounds) GPHOTOS = gp.grounds;
     DB = d;
