@@ -2376,13 +2376,24 @@ function start() {
           .filter((k) => before < k && goals >= k)
           .forEach((k) => add(`${k === 1 ? "First" : k + "th"} Coventry goal seen`, m));
       });
+      let seenG = new Set();
+      chrono.forEach((m) => {
+        if (seenG.has(m.stadium)) return;
+        seenG.add(m.stadium);
+        if ([25, 50, 75, 100, 125, 150].includes(seenG.size)) add(`${seenG.size}th different ground (${E(m.stadium)})`, m);
+      });
       rows.sort((a, b) => byDate(a[1], b[1]));
-      return T(
-        ["Milestone", "Date", "Match", "Competition"],
-        rows.map(
-          ([l, m]) =>
-            `<tr><td>${l}</td><td>${E(m.date)}</td><td>${mlink(m)}</td><td>${compLink(m)}</td></tr>`,
-        ),
+      let [top, bottom] = milestonesTop().split("\u0000");
+      return (
+        top +
+        T(
+          ["Milestone", "Date", "Match", "Competition"],
+          rows.map(
+            ([l, m]) =>
+              `<tr><td>${l}</td><td>${E(m.date)}</td><td>${mlink(m)}</td><td>${compLink(m)}</td></tr>`,
+          ),
+        ) +
+        bottom
       );
     }
     return "";
@@ -2517,6 +2528,82 @@ function start() {
   // highlight the chosen tab button
   function onTab(root, attr, v) {
     root.querySelectorAll(`[${attr}]`).forEach((b) => b.classList.toggle("on", b.getAttribute(attr) === v));
+  }
+  // ---- Milestones extras: what's coming up next, current runs against the best, and first visits to grounds
+  function milestonesTop() {
+    let nextMark = (n, marks) => marks.find((k) => k > n),
+      steps = (n) => [...[1, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900, 1000]].find((k) => k > n),
+      covGoals = seniorAsc.reduce((a, m) => a + +m.cg, 0),
+      grounds = new Set(chrono.map((m) => m.stadium)).size,
+      done92 = DB.grounds.filter((g) => g.visited).length,
+      prog = (icon, label, have, goal, unit, from) => {
+        let lo = from ?? 0,
+          w = Math.max(3, Math.min(100, (100 * (have - lo)) / (goal - lo)));
+        return `<div class="ms-up"><div class="ms-top"><span class="ico">${icon}</span><div><b>${label}</b><div class="sub">${have.toLocaleString()} so far · <b>${(goal - have).toLocaleString()} ${unit}${goal - have === 1 ? "" : "s"} to go</b></div></div></div><div class="pg-bar"><div class="blue" style="width:${w}%"></div></div></div>`;
+      },
+      prevStep = (n, list) => [...list].reverse().find((k) => k <= n) ?? 0,
+      M = [1, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900, 1000],
+      G = [1, 100, 250, 500, 750, 1000, 1250, 1500],
+      GR = [10, 25, 50, 75, 100, 125, 150, 200],
+      C92 = [10, 20, 30, 40, 50, 60, 70, 80, 92],
+      ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+    let up =
+      `<h3 class="sec">Coming up next</h3><div class="ms-ups">` +
+      prog("🎟️", `${ord(steps(chrono.length))} game I've been to`, chrono.length, steps(chrono.length), "game", prevStep(chrono.length, M)) +
+      prog("🩵", `${ord(steps(seniorAsc.length))} Coventry first-team game`, seniorAsc.length, steps(seniorAsc.length), "game", prevStep(seniorAsc.length, M)) +
+      prog("⚽", `${ord(nextMark(covGoals, G))} Coventry goal seen`, covGoals, nextMark(covGoals, G), "goal", prevStep(covGoals, G)) +
+      prog("🏟️", `${ord(nextMark(grounds, GR))} different ground`, grounds, nextMark(grounds, GR), "ground", prevStep(grounds, GR)) +
+      (done92 < 92 ? prog("🎯", `${nextMark(done92, C92)} of the 92`, done92, nextMark(done92, C92), "ground", prevStep(done92, C92)) : "") +
+      `</div>`;
+    // runs: the record run, and the run I'm on now (Coventry first-team games I attended, in date order)
+    let current = (test) => {
+        let n = 0;
+        for (let i = seniorAsc.length - 1; i >= 0 && test(seniorAsc[i]); i--) n++;
+        return n;
+      },
+      runs = [
+        ["Unbeaten", (m) => m.wdl !== "L"],
+        ["Winning", (m) => m.wdl === "W"],
+        ["Scoring in", (m) => +m.cg > 0],
+        ["Clean sheets", (m) => +m.og === 0],
+        ["Without a win", (m) => m.wdl !== "W"],
+        ["Losing", (m) => m.wdl === "L"],
+        ["Unbeaten at home", (m) => m.wdl !== "L", (m) => m.home === "Coventry City" && m.stadium !== "Wembley Stadium"],
+        ["Unbeaten away", (m) => m.wdl !== "L", (m) => m.away === "Coventry City" && m.stadium !== "Wembley Stadium"],
+      ].map(([label, test, only]) => {
+        let list = only ? seniorAsc.filter(only) : seniorAsc,
+          b = streak(list, test),
+          n = 0;
+        for (let i = list.length - 1; i >= 0 && test(list[i]); i--) n++;
+        return { label, b, n, bad: /Without|Losing/.test(label) };
+      });
+    let runRows = runs
+      .map(
+        (r) =>
+          `<div class="ms-run${r.bad ? " bad" : ""}"><div class="ms-rl"><b>${r.label}</b><span class="sub">${r.b.n ? `record ${r.b.n}: ${mlink(r.b.a, r.b.a.date)} to ${mlink(r.b.b, r.b.b.date)}` : "no run yet"}</span></div><div class="ms-rb"><div class="ms-best" style="width:100%"></div><div class="ms-now" style="width:${r.b.n ? (100 * r.n) / r.b.n : 0}%"></div></div><div class="ms-rn"><b>${r.n}</b> now<br><span class="sub">best ${r.b.n}</span></div></div>`,
+      )
+      .join("");
+    // first visit to each ground, newest first, grouped by year
+    let first = {};
+    chrono.forEach((m) => (first[m.stadium] ||= m));
+    let firsts = Object.values(first).sort(byDate),
+      years = {};
+    firsts.forEach((m, i) => (years[m.iso.slice(0, 4)] ||= []).push([i + 1, m]));
+    let timeline = Object.keys(years)
+      .sort()
+      .reverse()
+      .map(
+        (y) =>
+          `<div class="ms-year"><div class="ms-y"><b>${y}</b><span class="sub">${years[y].length} new</span></div><div class="ms-gs">${years[y]
+            .map(([n, m]) => `<a class="ms-g" href="#${m.id}" title="${EA(line(m))} · ${EA(m.date)}"><span class="ms-n">${n}</span>${E(m.stadium)}<span class="sub">${E(String(m.date).slice(0, 6))}</span></a>`)
+            .join("")}</div></div>`,
+      )
+      .join("");
+    return (
+      up +
+      `<h3 class="sec">Runs: now against the best</h3><p class="sub">Coventry first-team games I attended, in date order. The dark bar is the run I'm on now.</p><div class="ms-runs">${runRows}</div>` +
+      `<h3 class="sec">Milestones</h3>`
+    ) + "\u0000" + `<h3 class="sec">First visit to each ground (${firsts.length})</h3><div class="ms-tl">${timeline}</div>`;
   }
   // ---- Extra headline records (all from DB.matches / DB.players) ----
   function streak(list, test) {
