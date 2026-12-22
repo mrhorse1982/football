@@ -56,6 +56,8 @@ const FLAGS = {
 let CRESTS = {};
 // data/shootouts.json: penalty shootouts kick by kick (hand-kept, optional)
 let SHOOTOUTS = {};
+// data/subs.json: who each substitute replaced, match id → [[player on, player off, minute]] (optional)
+let SUBS = {};
 // data/grounds-photos.json: one free-licence stadium photo per ground (Wikimedia Commons), with credit (hand-kept, optional)
 let GPHOTOS = {};
 // data/photos.json: Carl's own photos from each match (made by scripts/add_photos.py, optional)
@@ -305,13 +307,22 @@ function start() {
     }</div>`;
   }
   function lu(m, t, a) {
+    let pairs = SUBS[m.id] || [],
+      swapFor = (x) => {
+        let q = pairs.find((q) => q[0] === x.name && a.some((y) => y.name === q[1]));
+        return q ? `<small class="swap">for ${E(q[1])}</small>` : "";
+      },
+      offAgain = (x) => {
+        let q = pairs.find((q) => q[1] === x.name && a.some((y) => y.name === q[0]));
+        return q ? `<br>🔽 ${E(q[2])}′` : "";
+      };
     let s = a.filter((x) => x.role === "Starter"),
       u = a.filter((x) => String(x.role).includes("Used")),
       n = a.filter((x) => String(x.role).includes("Unused")),
       full = m.aet ? 120 : 90,
       // opposition changes seen but who went off isn't recorded: don't claim anyone played the full game
       full_opp = u.length && !s.some((x) => x.off) ? "" : full + " min";
-    return `<div class="teamline"><h3>${crest(t)}${E(t)}</h3><h4>Starting XI</h4>${s.map((x) => `<div class="player"><span>${pLink(x)}</span><span>${x.off ? "🔽 " + E(x.off) + (/^\d/.test(x.off) ? "′" : "") : x.kind === "cov" ? E(x.minutes) + " min" : full_opp}</span></div>`).join("") || "<p>Lineup not recorded.</p>"}<h4>Substitutes</h4>${[...u, ...n].map((x) => `<div class="player"><span>${pLink(x)}</span><span>${String(x.role).includes("Used") ? (x.on || x.kind === "cov" ? "🔼 " + E(x.on || Math.max(0, full - (+x.minutes || 0))) + "′" : "🔼 Used") : "Unused"}</span></div>`).join("") || "<p>No bench recorded.</p>"}</div>`;
+    return `<div class="teamline"><h3>${crest(t)}${E(t)}</h3><h4>Starting XI</h4>${s.map((x) => `<div class="player"><span>${pLink(x)}</span><span>${x.off ? "🔽 " + E(x.off) + (/^\d/.test(x.off) ? "′" : "") : x.kind === "cov" ? E(x.minutes) + " min" : full_opp}</span></div>`).join("") || "<p>Lineup not recorded.</p>"}<h4>Substitutes</h4>${[...u, ...n].map((x) => `<div class="player"><span>${pLink(x)}${swapFor(x)}</span><span>${String(x.role).includes("Used") ? (x.on || x.kind === "cov" ? "🔼 " + E(x.on || Math.max(0, full - (+x.minutes || 0))) + "′" : "🔼 Used") + offAgain(x) : "Unused"}</span></div>`).join("") || "<p>No bench recorded.</p>"}</div>`;
   }
   function card(m) {
     return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
@@ -4198,6 +4209,9 @@ Promise.all([
   fetch("data/shootouts.json", { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null),
+  fetch("data/subs.json", { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null),
   fetch("data/grounds-photos.json", { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null),
@@ -4208,7 +4222,8 @@ Promise.all([
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null),
 ])
-  .then(([d, f, c, so, gp, mp, geo]) => {
+  .then(([d, f, c, so, sb, gp, mp, geo]) => {
+    if (sb?.subs) SUBS = sb.subs;
     if (geo?.grounds) GEO = geo.grounds;
     if (mp?.matches) MPHOTOS = mp.matches;
     if (so?.shootouts) SHOOTOUTS = so.shootouts;
