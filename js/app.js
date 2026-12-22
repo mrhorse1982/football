@@ -3103,6 +3103,30 @@ function start() {
       )
     );
   }
+  // Biggest crowds: home and away are Coventry first-team games. Neutral is any game I attended,
+  // because Coventry have played too few neutral games to fill a list.
+  function crowdLists() {
+    let home = senior.filter((m) => !m.neutral && m.home === "Coventry City"),
+      away = senior.filter((m) => !m.neutral && m.away === "Coventry City"),
+      neutral = DB.matches.filter((m) => m.neutral),
+      list = (title, ms, n, note) => {
+        let top = ms
+            .filter((m) => +m.attendance)
+            .sort((a, b) => +b.attendance - +a.attendance || byDate(b, a))
+            .slice(0, n),
+          max = +top[0]?.attendance || 1;
+        return `<div class="chart att"><div class="chart-head"><h3>${title}</h3></div><p class="sub">${note}</p><ol>${top
+          .map(
+            (m, i) =>
+              `<li><b class="att-n">${i + 1}</b><span class="att-m">${mlink(m)}<span class="sub">${E(m.date)} · ${E(compLabel(m))} · ${gLink(m.stadium)}</span><span class="cbar"><i class="${m.cov ? m.wdl : "B"}" style="width:${(100 * +m.attendance) / max}%"></i></span></span><b class="att-v">${num(m.attendance)}</b></li>`,
+          )
+          .join("")}</ol></div>`;
+      };
+    return (
+      `<h3>Biggest crowds</h3><div class="chart-grid">${list("Top 10 home attendances", home, 10, "Coventry first-team home games")}${list("Top 10 away attendances", away, 10, "Coventry first-team away games")}</div>` +
+      `<div class="chart-grid">${list("Top 5 neutral attendances", neutral, 5, "Any game I've attended at a neutral venue")}</div>`
+    );
+  }
   function statGrounds() {
     let gs = [...group(chrono, (m) => m.stadium)].map(([st, ms]) => {
         let cov = ms.filter((m) => m.category === "Coventry City game"),
@@ -3159,6 +3183,7 @@ function start() {
           .sort((a, b) => b[0].localeCompare(a[0]))
           .map(([y, n]) => ({ label: y, parts: [["W", n]], value: n })),
       )}</div>` +
+      crowdLists() +
       `<h3>Every ground</h3>${searchBox("Search grounds or countries")}` +
       T(
         [
