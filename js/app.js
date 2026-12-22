@@ -299,7 +299,7 @@ function start() {
         .sort((a, b) => mk(a.min) - mk(b.min))
         .map(
           (x) =>
-            `<div class="event"><span>${x.icon}</span><span>${E(x.player)}${x.pen ? " (pen)" : ""}${x.og ? " (OG)" : ""}</span><span>${E(x.min)}′</span></div>`,
+            `<div class="event"><span>${x.icon}</span><span>${E(x.player)}${x.staff ? ` (${x.staff})` : ""}${x.pen ? " (pen)" : ""}${x.og ? " (OG)" : ""}</span><span>${E(x.min)}′</span></div>`,
         )
         .join("") || '<div class="event"><span></span><span>No recorded events</span></div>'
     }</div>`;
@@ -307,8 +307,11 @@ function start() {
   function lu(m, t, a) {
     let s = a.filter((x) => x.role === "Starter"),
       u = a.filter((x) => String(x.role).includes("Used")),
-      n = a.filter((x) => String(x.role).includes("Unused"));
-    return `<div class="teamline"><h3>${crest(t)}${E(t)}</h3><h4>Starting XI</h4>${s.map((x) => `<div class="player"><span>${pLink(x)}</span><span>${x.off ? "🔽 " + E(x.off) + (/^\d/.test(x.off) ? "′" : "") : x.kind === "cov" ? E(x.minutes) + " min" : "90 min"}</span></div>`).join("") || "<p>Lineup not recorded.</p>"}<h4>Substitutes</h4>${[...u, ...n].map((x) => `<div class="player"><span>${pLink(x)}</span><span>${String(x.role).includes("Used") ? (x.on || x.kind === "cov" ? "🔼 " + E(x.on || Math.max(0, 90 - (+x.minutes || 0))) + "′" : "🔼 Used") : "Unused"}</span></div>`).join("") || "<p>No bench recorded.</p>"}</div>`;
+      n = a.filter((x) => String(x.role).includes("Unused")),
+      full = m.aet ? 120 : 90,
+      // opposition changes seen but who went off isn't recorded: don't claim anyone played the full game
+      full_opp = u.length && !s.some((x) => x.off) ? "" : full + " min";
+    return `<div class="teamline"><h3>${crest(t)}${E(t)}</h3><h4>Starting XI</h4>${s.map((x) => `<div class="player"><span>${pLink(x)}</span><span>${x.off ? "🔽 " + E(x.off) + (/^\d/.test(x.off) ? "′" : "") : x.kind === "cov" ? E(x.minutes) + " min" : full_opp}</span></div>`).join("") || "<p>Lineup not recorded.</p>"}<h4>Substitutes</h4>${[...u, ...n].map((x) => `<div class="player"><span>${pLink(x)}</span><span>${String(x.role).includes("Used") ? (x.on || x.kind === "cov" ? "🔼 " + E(x.on || Math.max(0, full - (+x.minutes || 0))) + "′" : "🔼 Used") : "Unused"}</span></div>`).join("") || "<p>No bench recorded.</p>"}</div>`;
   }
   function card(m) {
     return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
@@ -1249,7 +1252,7 @@ function start() {
   const CARDS = {};
   for (let m of DB.matches)
     for (let e of m.events || []) {
-      if (!/🟨|🟥/.test(e.icon)) continue;
+      if (!/🟨|🟥/.test(e.icon) || e.staff) continue;
       let c = (CARDS[e.player] ||= { y: 0, r: 0 });
       if (e.icon.includes("🟥")) c.r++;
       else c.y++;
@@ -3692,7 +3695,7 @@ function start() {
         evs
           .map((x) => {
             let home = x.team === m.home;
-            return `<div class="tl ${home ? "h" : "a"}"><div class="tl-side">${home ? `<span>${x.player ? plink(x.player) : ""}${x.pen ? " (pen)" : ""}${x.og ? " (og)" : ""}</span><span class="tl-i">${x.icon}</span>` : ""}</div><div class="tl-min">${E(x.min) || "–"}′</div><div class="tl-side">${home ? "" : `<span class="tl-i">${x.icon}</span><span>${x.player ? plink(x.player) : ""}${x.pen ? " (pen)" : ""}${x.og ? " (og)" : ""}</span>`}</div></div>`;
+            return `<div class="tl ${home ? "h" : "a"}"><div class="tl-side">${home ? `<span>${x.player ? (x.staff ? `${E(x.player)} (${x.staff})` : plink(x.player)) : ""}${x.pen ? " (pen)" : ""}${x.og ? " (og)" : ""}</span><span class="tl-i">${x.icon}</span>` : ""}</div><div class="tl-min">${E(x.min) || "–"}′</div><div class="tl-side">${home ? "" : `<span class="tl-i">${x.icon}</span><span>${x.player ? (x.staff ? `${E(x.player)} (${x.staff})` : plink(x.player)) : ""}${x.pen ? " (pen)" : ""}${x.og ? " (og)" : ""}</span>`}</div></div>`;
           })
           .join("") || '<p class="sub">No goals or cards recorded.</p>'
       }</div></div><div><h3 class="sec">Seen these two ${h2h.length + 1} time${h2h.length ? "s" : ""}</h3><div class="mp-h2h"><div><b>${hw}</b><span>${E(m.home)} wins</span></div><div><b>${dr}</b><span>Draws</span></div><div><b>${aw}</b><span>${E(m.away)} wins</span></div></div>${h2h.length ? `<div class="pm-list">${h2h.slice(0, 8).map(mrow).join("")}</div>${h2h.length > 8 ? `<p class="sub">and ${h2h.length - 8} more</p>` : ""}` : '<p class="sub">The only time you\'ve seen these two play each other.</p>'}</div></div>` +

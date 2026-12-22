@@ -33,6 +33,7 @@ Requires: pip install openpyxl
 """
 import datetime as dt
 import json
+import re
 import sys
 import unicodedata
 from collections import defaultdict
@@ -60,7 +61,39 @@ TEAM_RENAMES = {
 # touching the workbook). Applied to line-ups, goals and cards on every rebuild.
 PLAYER_RENAMES = {
     "Adam Cain": "Ashley Cain",  # no Adam Cain at Coventry; Carl, 14 Dec 2026
+    # one player, two spellings; Carl, 22 Dec 2026
+    "Marko Marosi": "Marko Maroši",
+    "Ruben Rodrigues": "Rúben Rodrigues",
+    # goal or card spelt differently from the line-up; Carl, 22 Dec 2026
+    "Ismaeil Matar": "Ismail Matar",
+    "Dusan Tadic": "Dušan Tadić",
+    "Djibril Gueye": "Djibril Guèye",
+    "Mads Frökjaer-Jensen": "Mads Frøkjær-Jensen",
+    "Ozan Kökcü": "Ozan Kökçü",
+    "J. Mukeh": "Joshua Mukeh",
+    "Loic Essomba": "Loïc Essomba",
+    "Takis Panagiotou": "Panagiotis Panagiotou",
+    "A. Hernández": "Aldayr Hernández",
+    "Aldayr Hernandez": "Aldayr Hernández",
+    "V. Armanavičius": "Vilius Armanavičius",
+    "Vilius Armanavicius": "Vilius Armanavičius",
+    "J. Januševskij": "Justinas Januševskis",
+    "Justinas Janusevskis": "Justinas Januševskis",
+    "P. Srebalius": "Pijus Srėbalius",
+    "N. Žebrauskas": "Natanas Žebrauskas",
+    "Natanas Zebrauskas": "Natanas Žebrauskas",
+    "B. Šatkus": "Benas Šatkus",
+    "Benas Satkus": "Benas Šatkus",
+    # one-word names other players may share, so only for these teams
+    ("Gabriel", "Arsenal"): "Gabriel Magalhães",
+    ("Falcao", "Atlético de Madrid"): "Radamel Falcao",
+    ("Thiago", "FC Barcelona"): "Thiago Alcântara",
+    ("Thiago", "FC Bayern München"): "Thiago Alcântara",
+    ("Vinicius", "Moreirense"): "Vinícius",
 }
+# Games that went to extra time: 120 minutes long, so a Coventry substitute's
+# entry minute counts back from 120 and a starter off after 90 is still "off".
+EXTRA_TIME = {f"MATCH-000{n}" for n in ("011", "017", "018", "066", "216", "264", "300", "318")}
 HEADER_ROW = 5  # data sheets have their column titles on row 5 (Stadium Tracker: row 4)
 
 
@@ -172,11 +205,14 @@ def build_matches(wb, previous):
             })
     for name in ("Card Events", "Youth & Other Cards"):
         for r in sheet_rows(wb, name):
+            staff = re.search(r"\b(manager|coach)\b", text(r.get("Verification")), re.I)
             cards[text(r["Match ID"])].append({
                 "team": text(r["Team"]), "player": text(r["Player"]),
                 "min": minute(r.get("Minute")),
                 "icon": CARD_ICON.get(text(r.get("Card Type")).lower(), "🟨"),
                 "pen": False, "og": False,
+                # the Verification note says when the card went to a manager or coach
+                **({"staff": staff[1].lower()} if staff else {}),
             })
 
     # Opposition starters' substitution minutes are not held in the workbook;
@@ -197,7 +233,7 @@ def build_matches(wb, previous):
         mins = num(r.get("Minutes"))
         lineups[mid][side].append({
             "name": text(r["Player"]), "role": role, "on": "",
-            "off": mins if role == "Starter" and 0 < mins < 90 else "",
+            "off": mins if role == "Starter" and 0 < mins < (120 if mid in EXTRA_TIME else 90) else "",
             "minutes": mins, "formation": text(r.get("Formation")), "kind": "cov",
             "comp": text(r.get("Competition")),
         })
@@ -255,22 +291,34 @@ def build_matches(wb, previous):
     matches.sort(key=lambda m: (m["iso"], m["id"]), reverse=True)
     rename_teams(matches)
     for m in matches:
-        for p in m["hp"] + m["ap"]:
-            p["name"] = PLAYER_RENAMES.get(p["name"], p["name"])
+        for side, team in (("hp", m["home"]), ("ap", m["away"])):
+            for p in m[side]:
+                new = rename_player(p["name"], team)
+                if new != p["name"]:
+                    p["name"] = new
+                    if p["kind"] == "opp" and p["off"] in ("", None):
+                        p["off"] = prev_off.get((m["id"], new), "")
         for e in m["events"]:
-            e["player"] = PLAYER_RENAMES.get(e["player"], e["player"])
+            e["player"] = rename_player(e["player"], e["team"])
             if e["team"] not in (m["home"], m["away"]):
                 print(f"WARNING {m['id']}: event team {e['team']!r} is neither "
                       f"{m['home']!r} nor {m['away']!r}; it won't show on the "
                       "scoreboard. Add it to TEAM_RENAMES.")
     split_players(matches, prev_off)
     for m in matches:
+        if m["id"] in EXTRA_TIME:
+            m["aet"] = True
         owner = NEUTRAL_MATCHES.get(m["id"]) or NEUTRAL_GROUNDS.get(m["stadium"])
         if owner:
             m["groundClub"] = owner
             if m["id"] in NEUTRAL_MATCHES or m["home"] != owner:
                 m["neutral"] = True
     return matches
+
+
+def rename_player(name, team):
+    """Site spelling of a player's name; a (name, team) entry applies to that team only."""
+    return PLAYER_RENAMES.get((name, team)) or PLAYER_RENAMES.get(name, name)
 
 
 def rename_teams(obj):
