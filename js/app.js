@@ -240,10 +240,10 @@ function shieldSvg(team) {
 }
 // Play-off games keep their league as the competition, so name the play-off round as well
 // ("Championship Play-Off Final", "League Two Play-Off Semi-Final, 1st leg").
-// Cup finals say so too ("EFL Trophy Final").
+// Cup finals and semi-finals say so too ("EFL Trophy Final", "FA Cup Semi-Final").
 function compLabel(m) {
   let r = m.round || "";
-  if (r === "Final") return `${m.competition} Final`;
+  if (r === "Final" || r === "Semi-Final") return `${m.competition} ${r}`;
   if (!/^Play-Off/i.test(r)) return m.competition || "";
   return `${m.competition} ${r.replace(/\s*—\s*(First|Second) Leg/i, (_, w) => `, ${w === "First" ? "1st" : "2nd"} leg`)}`;
 }
