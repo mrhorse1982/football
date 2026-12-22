@@ -3652,7 +3652,7 @@ function start() {
     });
     tab("match");
     $("match").innerHTML =
-      `<div class="mp-hero t-${tone}"><div class="mp-meta">${compLink(m, m.competition)}${m.round ? " · " + E(m.round) : ""}</div><div class="mp-board"><div class="mp-team">${crest(m.home, "xl")}<b>${teamLink(m.home)}</b><span class="mp-sc">${scorers(m.home)}</span></div><div class="mp-score">${m.hs}<span>–</span>${m.as}${m.shootout ? `<div class="mp-pens">${E(m.shootout)}</div>` : ""}${m.cov ? `<div class="mp-res">${{ W: "Coventry won", D: "Draw", L: "Coventry lost" }[m.wdl] || ""}</div>` : ""}</div><div class="mp-team">${crest(m.away, "xl")}<b>${teamLink(m.away)}</b><span class="mp-sc">${scorers(m.away)}</span></div></div><div class="mp-meta">${E(nice(m.iso))}${m.kickoff ? " · " + E(m.kickoff) : ""} · ${gLink(m.stadium)}, ${E(m.location)}${m.neutral ? " · neutral venue" : ""}</div></div>` +
+      `<div class="mp-hero t-${tone}"><div class="mp-meta">${compLink(m, m.competition)}${m.round ? " · " + E(m.round) : ""}</div><div class="mp-board"><div class="mp-team">${crest(m.home, "xl")}<b>${teamLink(m.home)}</b><span class="mp-sc">${scorers(m.home)}</span></div><div class="mp-score">${m.hs}<span>–</span>${m.as}${m.shootout ? `<div class="mp-pens">${E(m.shootout)}</div>` : ""}${m.cov ? `<div class="mp-res">${{ W: "Coventry won", D: "Draw", L: "Coventry lost" }[m.wdl] || ""}</div>` : ""}</div><div class="mp-team">${crest(m.away, "xl")}<b>${teamLink(m.away)}</b><span class="mp-sc">${scorers(m.away)}</span></div></div><div class="mp-meta">${E(nice(m.iso))}${m.kickoff ? " · " + E(m.kickoff) : ""} · ${gLink(m.stadium)}, ${E(m.location)}${m.neutral ? (m.groundClub === m.home ? " · tournament game, not a home game" : " · neutral venue") : ""}</div></div>` +
       `<div class="mp-facts">${fact("Attendance", +m.attendance ? Number(m.attendance).toLocaleString() : "")}${fact("Referee", E(m.referee || ""))}${fact("My game number", `${i + 1} of ${ALLM.length}`)}${fact("Visit to this ground", nGround === 1 ? "First ever ⭐" : `${nGround}${["th", "st", "nd", "rd"][(nGround % 100 > 10 && nGround % 100 < 14) || nGround % 10 > 3 ? 0 : nGround % 10]}`)}${fact("Round trip", +m.miles ? `${Number(m.miles).toLocaleString()} miles` : "")}</div>` +
       shootout() +
       (MPHOTOS[m.id]?.length
@@ -3684,7 +3684,7 @@ function start() {
       cov = ms.filter((m) => m.category === "Coventry City game"),
       g92 = DB.grounds.filter((g) => g.stadium === st),
       hist = (DB.historic || []).find((h) => h.ground === st),
-      neutral = /Wembley/i.test(st) || (ms.length && ms.every((m) => m.neutral && !m.groundClub)),
+      neutral = ms.length && ms.every((m) => m.neutral && !m.groundClub),
       homeCount = {};
     // Neutral games don't say whose ground it is, so leave them out of the guess
     ms.filter((m) => !m.neutral).forEach((m) => (homeCount[m.home] = (homeCount[m.home] || 0) + 1));

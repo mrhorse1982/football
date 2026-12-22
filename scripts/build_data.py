@@ -265,10 +265,11 @@ def build_matches(wb, previous):
                       "scoreboard. Add it to TEAM_RENAMES.")
     split_players(matches, prev_off)
     for m in matches:
-        if m["stadium"] in NEUTRAL_GROUNDS or m["id"] in NEUTRAL_MATCHES:
-            m["neutral"] = True
-        if m["id"] in NEUTRAL_MATCHES:
-            m["groundClub"] = NEUTRAL_MATCHES[m["id"]]
+        owner = NEUTRAL_MATCHES.get(m["id"]) or NEUTRAL_GROUNDS.get(m["stadium"])
+        if owner:
+            m["groundClub"] = owner
+            if m["id"] in NEUTRAL_MATCHES or m["home"] != owner:
+                m["neutral"] = True
     return matches
 
 
@@ -396,11 +397,13 @@ def build_teams(matches, grounds):
 
 # Neutral venues (cup semi-finals and finals). A game here counts towards
 # head-to-head records but not towards the Home & Away tracker, even though one
-# side is listed as the home team. Add any other neutral ground here.
-NEUTRAL_GROUNDS = {"Wembley Stadium"}
+# side is listed as the home team. Ground -> the team whose home it is: that
+# team's own games there are home games unless listed in NEUTRAL_MATCHES.
+NEUTRAL_GROUNDS = {"Wembley Stadium": "England"}
 # Single games played at a neutral ground that is someone else's home (match id ->
 # the club whose ground it is), e.g. county cup finals. Carl confirmed each one.
 NEUTRAL_MATCHES = {
+    "MATCH-000146": "England",  # England v Scotland, Euro 2020 finals: a tournament game, not an England home game
     "MATCH-000394": "Wellingborough Town",  # Welford Vics Res v Weldon Utd 'A', 2006 cup final
 }
 
