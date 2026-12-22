@@ -264,6 +264,11 @@ def build_matches(wb, previous):
                       f"{m['home']!r} nor {m['away']!r}; it won't show on the "
                       "scoreboard. Add it to TEAM_RENAMES.")
     split_players(matches, prev_off)
+    for m in matches:
+        if m["stadium"] in NEUTRAL_GROUNDS or m["id"] in NEUTRAL_MATCHES:
+            m["neutral"] = True
+        if m["id"] in NEUTRAL_MATCHES:
+            m["groundClub"] = NEUTRAL_MATCHES[m["id"]]
     return matches
 
 
@@ -393,11 +398,16 @@ def build_teams(matches, grounds):
 # head-to-head records but not towards the Home & Away tracker, even though one
 # side is listed as the home team. Add any other neutral ground here.
 NEUTRAL_GROUNDS = {"Wembley Stadium"}
+# Single games played at a neutral ground that is someone else's home (match id ->
+# the club whose ground it is), e.g. county cup finals. Carl confirmed each one.
+NEUTRAL_MATCHES = {
+    "MATCH-000394": "Wellingborough Town",  # Welford Vics Res v Weldon Utd 'A', 2006 cup final
+}
 
 
 def build_clubrows(matches, grounds):
     """Home & Away tracker: seen each club at home (h), away (a), and visited its ground (g)."""
-    played = [m for m in matches if m["cov"] and m["stadium"] not in NEUTRAL_GROUNDS]
+    played = [m for m in matches if m["cov"] and not m.get("neutral")]
     out = []
     for g in grounds:
         c = g["club"]
