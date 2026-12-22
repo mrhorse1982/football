@@ -39,6 +39,12 @@ The Overview's "Next 5 matches" list comes from `data/fixtures.json`, which you 
 - To add any other game you plan to go to, copy the `_example` entry into the `extra` list and fill it in. It will appear in date order.
 - Games drop off the list once their date has passed, or once the match has been logged from the workbook.
 
+## My Years tab
+
+A review of each calendar year, January to December, worked out from `data/football.json`. The newest year
+fills in as games are added, and a new year appears once its first game is in. The figures count Coventry
+first-team games only; youth and other games that year are listed separately on the same page.
+
 ## My match photos
 
 Photos taken at games show on that game's match page (📷 My photos, click to enlarge, arrow keys to step through),
