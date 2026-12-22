@@ -60,7 +60,13 @@ TEAM_RENAMES = {
 # touching the workbook). Applied to line-ups, goals and cards on every rebuild.
 PLAYER_RENAMES = {
     "Adam Cain": "Ashley Cain",  # no Adam Cain at Coventry; Carl, 14 Dec 2026
+    # one player, two spellings; Carl, 22 Dec 2026
+    "Marko Marosi": "Marko Maroši",
+    "Ruben Rodrigues": "Rúben Rodrigues",
 }
+# Games that went to extra time: 120 minutes long, so a Coventry substitute's
+# entry minute counts back from 120 and a starter off after 90 is still "off".
+EXTRA_TIME = {f"MATCH-000{n}" for n in ("011", "017", "018", "066", "216", "264", "300", "318")}
 HEADER_ROW = 5  # data sheets have their column titles on row 5 (Stadium Tracker: row 4)
 
 
@@ -197,7 +203,7 @@ def build_matches(wb, previous):
         mins = num(r.get("Minutes"))
         lineups[mid][side].append({
             "name": text(r["Player"]), "role": role, "on": "",
-            "off": mins if role == "Starter" and 0 < mins < 90 else "",
+            "off": mins if role == "Starter" and 0 < mins < (120 if mid in EXTRA_TIME else 90) else "",
             "minutes": mins, "formation": text(r.get("Formation")), "kind": "cov",
             "comp": text(r.get("Competition")),
         })
@@ -209,7 +215,7 @@ def build_matches(wb, previous):
         lineups[mid][side].append({
             "name": text(r["Player"]), "role": text(r["Role"]),
             "on": entry(on),
-            "off": prev_off.get((mid, text(r["Player"])), ""),
+            "off": prev_off.get((mid, PLAYER_RENAMES.get(text(r["Player"]), text(r["Player"]))), ""),
             "minutes": 90 if text(r["Role"]) == "Starter" else 0, "formation": "", "kind": "opp",
         })
     for r in sheet_rows(wb, "Youth & Other Players"):
@@ -219,7 +225,7 @@ def build_matches(wb, previous):
         lineups[mid][side].append({
             "name": text(r["Player"]), "role": text(r["Role"]),
             "on": entry(on),
-            "off": prev_off.get((mid, text(r["Player"])), ""),
+            "off": prev_off.get((mid, PLAYER_RENAMES.get(text(r["Player"]), text(r["Player"]))), ""),
             "minutes": 90 if text(r["Role"]) == "Starter" else 0, "formation": "", "kind": "opp",
         })
 
@@ -265,6 +271,8 @@ def build_matches(wb, previous):
                       "scoreboard. Add it to TEAM_RENAMES.")
     split_players(matches, prev_off)
     for m in matches:
+        if m["id"] in EXTRA_TIME:
+            m["aet"] = True
         owner = NEUTRAL_MATCHES.get(m["id"]) or NEUTRAL_GROUNDS.get(m["stadium"])
         if owner:
             m["groundClub"] = owner
