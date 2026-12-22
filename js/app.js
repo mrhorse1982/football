@@ -317,8 +317,8 @@ function start() {
       u = a.filter((x) => String(x.role).includes("Used")),
       n = a.filter((x) => String(x.role).includes("Unused")),
       full = m.aet ? 120 : 90,
-      // opposition changes seen but who went off isn't recorded: don't claim anyone played the full game
-      full_opp = u.length && !s.some((x) => x.off) ? "" : full + " min";
+      // more opposition changes than players known to have gone off: don't claim anyone played the full game
+      full_opp = a.filter(offMin).length < u.length ? "" : full + " min";
     return `<div class="teamline"><h3>${crest(t)}${E(t)}</h3><h4>Starting XI</h4>${s.map((x) => `<div class="player"><span>${pLink(x)}</span><span>${offMin(x) ? "🔽 " + E(offMin(x)) + (/^\d/.test(offMin(x)) ? "′" : "") : x.kind === "cov" ? E(x.minutes) + " min" : full_opp}</span></div>`).join("") || "<p>Lineup not recorded.</p>"}<h4>Substitutes</h4>${[...u, ...n].map((x) => `<div class="player"><span>${pLink(x)}${swapFor(x)}</span><span>${String(x.role).includes("Used") ? (x.on || x.kind === "cov" ? "🔼 " + E(onFor(x)?.[2] || x.on || Math.max(0, full - (+x.minutes || 0))) + "′" : "🔼 Used") + offAgain(x) : "Unused"}</span></div>`).join("") || "<p>No bench recorded.</p>"}</div>`;
   }
   function card(m) {
