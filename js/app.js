@@ -313,10 +313,11 @@ function start() {
   function card(m) {
     return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
   }
-  const TAB_ICONS = { home: "🏠", seasons: "📅", teams: "🛡️", grounds: "🏟️", players: "👕", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
+  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", teams: "🛡️", grounds: "🏟️", players: "👕", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
   const tabs = [
     ["home", "Overview"],
     ["seasons", "Seasons"],
+    ["year", "My Years"],
     ["teams", "Teams"],
     ["grounds", "Teams & Grounds"],
     ["players", "All Players"],
@@ -355,6 +356,7 @@ function start() {
   // attr = the button attribute, def = what the tab opens on, show = draws that sub-tab
   const SUB = {
     seasons: { attr: "data-season", def: () => seasons[0], show: (v) => season(v) },
+    year: { attr: "data-year", def: () => YEARS[0], show: (v) => yearView(v) },
     grounds: {
       attr: "data-g",
       def: () => "clubs",
@@ -3978,6 +3980,172 @@ function start() {
       return go({ v: "teams", q: t.dataset.teamlink });
     }
   };
+  // ---- My Years tab: a review of each calendar year (January to December), worked out from the matches,
+  // so the newest year fills in as games are added. Figures count Coventry first-team games only (Carl's
+  // rule for season figures); youth and other games that year are listed separately underneath.
+  const YEARS = [...new Set(ALLM.map((m) => m.iso.slice(0, 4)))].sort().reverse();
+  function yearSoFar(y) {
+    return +y === new Date().getFullYear();
+  }
+  function yearGames(y) {
+    return seniorAsc.filter((m) => m.iso.startsWith(y));
+  }
+  function yearMiles(ms) {
+    return ms.reduce((a, m) => a + (+m.miles || 0), 0);
+  }
+  function plural(n, w) {
+    return `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+  }
+  function yearView(y) {
+    let ms = yearGames(y),
+      rest = ALLM.filter((m) => m.iso.startsWith(y) && m.category !== "Coventry City game"),
+      soFar = yearSoFar(y),
+      last = String(y - 1),
+      lastMs = yearGames(last),
+      pills = `<div class="spills">${YEARS.map((k) => {
+        let t = tally(yearGames(k));
+        return `<button data-year="${k}" class="${k === y ? "on" : ""}" title="${t.g ? `${plural(t.g, "Coventry game")} · W${t.w} D${t.d} L${t.l}` : "No Coventry first-team games"}">${k}<span class="mini"><i class="W" style="flex:${t.w}"></i><i class="D" style="flex:${t.d}"></i><i class="L" style="flex:${t.l}"></i></span></button>`;
+      }).join("")}</div>`,
+      span = [...ms, ...rest].sort(byDate),
+      hero = `<div class="pp-hero cov"><span class="av gp-ico">🎉</span><div class="pp-id"><h2>My ${y} in football${soFar ? " so far" : ""}</h2><div class="sub">${span.length > 1 ? `First game ${E(nice(span[0].iso))} · ${soFar ? "latest" : "last"} game ${E(nice(span.at(-1).iso))}` : E(nice(span[0].iso))}</div><div class="sub">The figures count Coventry first-team games only, friendlies included.${rest.length ? ` I also went to ${plural(rest.length, "other game")}, listed further down.` : ""}</div></div></div>`;
+    $("year").innerHTML =
+      `<h2>My Years</h2>` +
+      pills +
+      hero +
+      (ms.length ? yearReview(y, ms, last, lastMs) : `<p>No Coventry first-team games in ${y}.</p>`) +
+      yearOthers(rest) +
+      (ms.length ? `<h3 class="sec">Every Coventry game in ${y} (${ms.length})</h3>${[...ms].reverse().map(seasonCard).join("")}` : "") +
+      chart(
+        "Coventry games, year by year",
+        YEARS.filter((k) => yearGames(k).length).map((k) => wdlRow(k, tally(yearGames(k)))),
+        { legend: wdlLegend() },
+      );
+    decorate($("year"));
+  }
+  function yearReview(y, ms, last, lastMs) {
+    let t = tally(ms),
+      homeN = ms.filter((m) => m.home === "Coventry City").length,
+      newG = Object.values(FIRST_AT).filter((m) => m.iso.startsWith(y)).sort(byDate),
+      lastNew = Object.values(FIRST_AT).filter((m) => m.iso.startsWith(last)).length,
+      vs = (v) => (lastMs.length ? ` · ${v} in ${last}` : ""),
+      att = ms.filter((m) => +m.attendance),
+      avg = att.length ? Math.round(att.reduce((a, m) => a + +m.attendance, 0) / att.length) : 0,
+      crowd = best(att, (m) => +m.attendance),
+      trip = best(ms, (m) => +m.miles, (m) => +m.miles > 0),
+      most = best(ms, (m) => +m.hs + +m.as),
+      level = ms.filter((m) => m !== most && +m.hs + +m.as === +most.hs + +most.as),
+      // same order as Records › Matches: margin, then goals. Games level on margin are mentioned too.
+      wins = ms.filter((m) => m.wdl === "W").sort((a, b) => covMargin(b) - covMargin(a) || +b.cg - +a.cg),
+      losses = ms.filter((m) => m.wdl === "L").sort((a, b) => covMargin(a) - covMargin(b) || +b.og - +a.og),
+      also = (list) => {
+        let same = list.slice(1).filter((m) => covMargin(m) === covMargin(list[0]));
+        if (!same.length) return "";
+        return `<br>Same margin: ${same.length > 2 ? `${same.length} other games` : same.map((m) => mlink(m)).join(", ")}`;
+      },
+      run = streak(ms, (m) => m.wdl !== "L"),
+      goals = {},
+      seen = {},
+      ids = new Set(ms.map((m) => m.id)),
+      on = (x) => ids.has(x.id) && !/unused|unconfirmed|unverified/i.test(x.role),
+      nPlayers = 0;
+    ms.forEach((m) =>
+      (m.events || [])
+        .filter((e) => e.icon === "⚽" && e.team === "Coventry City" && !e.og && e.player && !/not (yet )?identified|unknown/i.test(e.player))
+        .forEach((e) => (goals[e.player] = (goals[e.player] || 0) + 1)),
+    );
+    DB.players.forEach((p) => {
+      let n = p.cov.filter(on).length;
+      if (n) seen[p.name] = n;
+      if (n || p.opp.some(on)) nPlayers++;
+    });
+    let ranked = (o) => Object.entries(o).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+      scorers = ranked(goals),
+      watched = ranked(seen),
+      leaders = (list) => {
+        let l = list.filter((x) => x[1] === list[0][1]);
+        return l.length > 3 ? `${l.length} players level` : l.map((x) => plink(x[0])).join(", ");
+      },
+      months = group(ms, (m) => +m.iso.slice(5, 7) - 1),
+      photos = ms.flatMap((m) =>
+        (MPHOTOS[m.id] || []).map((p) => ({ ...p, label: `${nice(m.iso)} · ${line(m)}`, match: m.id })),
+      );
+    LB.groups["y:" + y] = photos;
+    return (
+      statCards([
+        [t.g, "Coventry games", "⚽", `${homeN} home, ${t.g - homeN} away/neutral${vs(lastMs.length)}`],
+        [`W${t.w} D${t.d} L${t.l}`, "Record", "📊", `${pct(t.w, t.g)} won${vs(pct(tally(lastMs).w, lastMs.length))}`],
+        [`${t.gf}–${t.ga}`, "Goals for and against", "🥅", `${plural(t.gf + t.ga, "goal")} seen${vs(tally(lastMs).gf + tally(lastMs).ga)}`],
+        [newG.length, "New grounds", "🏟️", `first time with Coventry${vs(lastNew)}`],
+        [Math.round(yearMiles(ms)).toLocaleString(), "Miles travelled", "🚗", `round trips${vs(Math.round(yearMiles(lastMs)).toLocaleString())}`],
+      ]) +
+      `<div class="form-wrap"><b>Results</b><div class="form">${ms
+        .map((m) => `<a class="fchip ${m.wdl}" href="#${m.id}" title="${EA(m.date)} · ${EA(line(m))}">${m.wdl}</a>`)
+        .join("")}</div><span class="sub">oldest → newest</span></div>` +
+      cards([
+        ["Best win", wins.length ? mlink(wins[0]) : null, wins.length ? when(wins[0]) + also(wins) : ""],
+        ["Worst defeat", losses.length ? mlink(losses[0]) : null, losses.length ? when(losses[0]) + also(losses) : ""],
+        ["Top scorer seen", scorers.length ? leaders(scorers) : null, scorers.length ? `${plural(scorers[0][1], "goal")} for Coventry` : ""],
+        ["Biggest crowd", crowd && mlink(crowd, num(crowd.attendance)), crowd ? `${E(line(crowd))} · ${gLink(crowd.stadium)}<br>Average ${num(avg)}${att.length < ms.length ? ` (${plural(ms.length - att.length, "game")} with no crowd figure left out)` : ""}` : ""],
+        ["Longest trip", trip && mlink(trip, `${num(trip.miles)} miles`), trip ? `${E(line(trip))} · ${gLink(trip.stadium)}` : ""],
+        ["Highest-scoring game", +most.hs + +most.as ? mlink(most) : null, `${plural(+most.hs + +most.as, "goal")} · ${when(most)}${level.length ? `<br>Same total: ${level.length > 2 ? `${level.length} other games` : level.map((m) => mlink(m)).join(", ")}` : ""}`],
+        ["Longest unbeaten run", run.n > 1 ? plural(run.n, "game") : null, run.n > 1 ? `Of the games I saw · ${mlink(run.a, run.a.date)} to ${mlink(run.b, run.b.date)}` : ""],
+        ["Coventry player watched most", watched.length ? leaders(watched) : null, watched.length ? plural(watched[0][1], "appearance") : ""],
+        ["Players seen", nPlayers ? nPlayers.toLocaleString() : null, "Both teams, unused subs not counted"],
+      ]) +
+      `<div class="chart-grid yr-grid">${chart(
+        "Month by month",
+        Object.keys(MONTHS)
+          .map((n, i) => [n, tally(months.get(i) || [])])
+          .filter(([, x], i) => x.g || !yearSoFar(y) || i <= new Date().getMonth())
+          .map(([n, x]) => (x.g ? wdlRow(n, x) : { label: n, parts: [], value: "–" })),
+        { legend: wdlLegend() },
+      )}${
+        scorers.length
+          ? chart(
+              "Coventry scorers seen",
+              scorers.slice(0, 12).map(([n, v]) => ({ html: plink(n), parts: [["B", v]], value: plural(v, "goal") })),
+            )
+          : ""
+      }</div>` +
+      (newG.length
+        ? `<h3 class="sec">New grounds (${newG.length})</h3><div class="yr-gs">${newG
+            .map((m) => {
+              let ph = GPHOTOS[m.stadium];
+              return `<div class="yr-g">${ph ? `<img src="${EA(ph.src)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<div><b>${gLink(m.stadium)}</b><span class="sub">${E(nice(m.iso))} · ${mlink(m)}</span>${ph ? `<span class="yr-cr">${ph.own ? "My photo" : `Photo: ${E(ph.author || "Wikimedia Commons")}${ph.licence ? " · " + E(ph.licence) : ""}`}</span>` : ""}</div></div>`;
+            })
+            .join("")}</div>`
+        : "") +
+      (photos.length ? `<h3 class="sec">📷 My photos (${photos.length})</h3>${photoGrid(photos, "y:" + y, 21)}` : "")
+    );
+  }
+  function yearOthers(rest) {
+    if (!rest.length) return "";
+    let miles = yearMiles(rest);
+    return `<h3 class="sec">Other games I went to (${rest.length})</h3><p class="meta">Youth games and games without Coventry's first team. Not counted in the figures above${miles ? `, and neither are the ${Math.round(miles).toLocaleString()} miles to get to them` : ""}.</p><div class="pm-list">${[...rest]
+      .reverse()
+      .map(
+        (m) =>
+          `<a class="pm-row" href="#${m.id}"><span class="pm-date">${E(nice(m.iso))}${pcam(m)}<span class="sub">${E(compLabel(m))}</span></span><span class="pm-t mh">${E(m.home)}${crest(m.home)}</span><span class="pm-score">${m.hs}–${m.as}</span><span class="pm-t">${crest(m.away)}${E(m.away)}</span><span class="pm-role"><span class="sub">${E(m.stadium)}</span></span></a>`,
+      )
+      .join("")}</div>`;
+  }
+  yearView(YEARS[0]);
+  $("year").onclick = (e) => {
+    let b = e.target.closest("[data-year]");
+    if (b) go({ v: "year", s: b.dataset.year });
+  };
+  // Overview: a way in to the newest year
+  {
+    let y = YEARS[0],
+      t = tally(yearGames(y));
+    if (t.g) {
+      $("otd").insertAdjacentHTML(
+        "beforebegin",
+        `<button type="button" class="yr-open"><span>🎉</span><span><b>My ${y} in football${yearSoFar(y) ? " so far" : ""}</b><span class="sub">${plural(t.g, "Coventry game")} · ${plural(t.w, "win")} · ${Math.round(yearMiles(yearGames(y))).toLocaleString()} miles</span></span><span>→</span></button>`,
+      );
+      $("home").querySelector(".yr-open").onclick = () => go({ v: "year", s: y });
+    }
+  }
   // Open whatever the URL points at (a tab, player or match) as the first history entry
   {
     let s = parseHash();
