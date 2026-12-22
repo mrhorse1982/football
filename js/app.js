@@ -299,7 +299,7 @@ function start() {
         .sort((a, b) => mk(a.min) - mk(b.min))
         .map(
           (x) =>
-            `<div class="event"><span>${x.icon}</span><span>${E(x.player)}${x.pen ? " (pen)" : ""}${x.og ? " (OG)" : ""}</span><span>${E(x.min)}′</span></div>`,
+            `<div class="event"><span>${x.icon}</span><span>${E(x.player)}${x.staff ? ` (${x.staff})` : ""}${x.pen ? " (pen)" : ""}${x.og ? " (OG)" : ""}</span><span>${E(x.min)}′</span></div>`,
         )
         .join("") || '<div class="event"><span></span><span>No recorded events</span></div>'
     }</div>`;
@@ -1252,7 +1252,7 @@ function start() {
   const CARDS = {};
   for (let m of DB.matches)
     for (let e of m.events || []) {
-      if (!/🟨|🟥/.test(e.icon)) continue;
+      if (!/🟨|🟥/.test(e.icon) || e.staff) continue;
       let c = (CARDS[e.player] ||= { y: 0, r: 0 });
       if (e.icon.includes("🟥")) c.r++;
       else c.y++;
@@ -3695,7 +3695,7 @@ function start() {
         evs
           .map((x) => {
             let home = x.team === m.home;
-            return `<div class="tl ${home ? "h" : "a"}"><div class="tl-side">${home ? `<span>${x.player ? plink(x.player) : ""}${x.pen ? " (pen)" : ""}${x.og ? " (og)" : ""}</span><span class="tl-i">${x.icon}</span>` : ""}</div><div class="tl-min">${E(x.min) || "–"}′</div><div class="tl-side">${home ? "" : `<span class="tl-i">${x.icon}</span><span>${x.player ? plink(x.player) : ""}${x.pen ? " (pen)" : ""}${x.og ? " (og)" : ""}</span>`}</div></div>`;
+            return `<div class="tl ${home ? "h" : "a"}"><div class="tl-side">${home ? `<span>${x.player ? (x.staff ? `${E(x.player)} (${x.staff})` : plink(x.player)) : ""}${x.pen ? " (pen)" : ""}${x.og ? " (og)" : ""}</span><span class="tl-i">${x.icon}</span>` : ""}</div><div class="tl-min">${E(x.min) || "–"}′</div><div class="tl-side">${home ? "" : `<span class="tl-i">${x.icon}</span><span>${x.player ? (x.staff ? `${E(x.player)} (${x.staff})` : plink(x.player)) : ""}${x.pen ? " (pen)" : ""}${x.og ? " (og)" : ""}</span>`}</div></div>`;
           })
           .join("") || '<p class="sub">No goals or cards recorded.</p>'
       }</div></div><div><h3 class="sec">Seen these two ${h2h.length + 1} time${h2h.length ? "s" : ""}</h3><div class="mp-h2h"><div><b>${hw}</b><span>${E(m.home)} wins</span></div><div><b>${dr}</b><span>Draws</span></div><div><b>${aw}</b><span>${E(m.away)} wins</span></div></div>${h2h.length ? `<div class="pm-list">${h2h.slice(0, 8).map(mrow).join("")}</div>${h2h.length > 8 ? `<p class="sub">and ${h2h.length - 8} more</p>` : ""}` : '<p class="sub">The only time you\'ve seen these two play each other.</p>'}</div></div>` +
