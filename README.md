@@ -85,6 +85,9 @@ A photo of my ticket shows on its match page (🎟️ My ticket). Images are in 
 `data/tickets.json`. This repository is public, so paint over names, supporter numbers, ticket numbers and barcodes
 in the image itself before adding it, and never commit the original photo.
 
+The programme checklist in My Collection reads `data/programme-checklist.json`. To refresh it, export the tick list and
+run `python scripts/update_checklist.py <export.jsonl>`.
+
 Programme covers work the same way: `assets/programmes/<match id>.jpg`, cropped to the cover, listed in
 `data/programmes.json`. A game with both shows them side by side.
 The "My Collection" tab has a page of all the tickets, one of all the programmes and one of all
