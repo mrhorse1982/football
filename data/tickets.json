@@ -248,10 +248,10 @@
    "h": 590
   },
   "MATCH-000104": {
-   "src": "assets/tickets/MATCH-000104.jpg",
+   "src": "assets/tickets/MATCH-000104.jpg?v=2",
    "caption": "My ticket",
-   "w": 700,
-   "h": 1740
+   "w": 1200,
+   "h": 483
   },
   "MATCH-000105": {
    "src": "assets/tickets/MATCH-000105.jpg",
