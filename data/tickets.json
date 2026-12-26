@@ -608,7 +608,8 @@
    "src": "assets/tickets/MATCH-000220.jpg?v=2",
    "caption": "My ticket",
    "w": 1200,
-   "h": 1200
+   "h": 1200,
+   "nonCoventry": true
   },
   "MATCH-000221": {
    "src": "assets/tickets/MATCH-000221.jpg",
