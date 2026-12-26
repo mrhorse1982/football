@@ -4184,12 +4184,12 @@ function start() {
       ms = collectionGames(k),
       bySeason = [...group(ms, (m) => m.season)],
       show = colSeason === "by" || bySeason.some(([s]) => s === colSeason) ? colSeason : "",
-      name = (m) => `${m.cov ? m.opponent : `${m.home} v ${m.away}`}, ${nice(m.iso)}`,
+      who = (m) => (m.cov ? m.opponent : `${m.home} v ${m.away}`),
       tile = (m) =>
-        `<a href="#${m.id}"><b>${E(name(m))}</b><img src="${EA(pics[m.id].src)}" width="${+pics[m.id].w}" height="${+pics[m.id].h}" alt="${EA(`${c.one}: ${m.home} v ${m.away}`)}" loading="lazy"></a>`,
+        `<a href="#${m.id}"><b>${E(who(m))}<span>${E(nice(m.iso))}</span></b><img src="${EA(pics[m.id].src)}" width="${+pics[m.id].w}" height="${+pics[m.id].h}" alt="${EA(`${c.one}: ${m.home} v ${m.away}`)}" loading="lazy"></a>`,
       photos = (m) => (
         (LB.groups["col:" + m.id] = pics[m.id].map((p) => ({ ...p, match: m.id }))),
-        `<div class="col-game"><a href="#${m.id}"><b>${E(name(m))}</b></a>${photoGrid(LB.groups["col:" + m.id], "col:" + m.id)}</div>`
+        `<div class="col-game"><a href="#${m.id}"><b>${E(who(m))}, ${E(nice(m.iso))}</b></a>${photoGrid(LB.groups["col:" + m.id], "col:" + m.id)}</div>`
       ),
       grid = (list) => (k === "photos" ? list.map(photos).join("") : `<div class="col-grid ${k}">${list.map(tile).join("")}</div>`),
       opt = (v, label) => `<option value="${EA(v)}"${v === show ? " selected" : ""}>${E(label)}</option>`;
