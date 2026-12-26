@@ -86,7 +86,8 @@ A photo of my ticket shows on its match page (🎟️ My ticket). Images are in 
 in the image itself before adding it, and never commit the original photo.
 
 The programme checklist in My Collection reads `data/programme-checklist.json`. To refresh it, export the tick list and
-run `python scripts/update_checklist.py <export.jsonl>`.
+run `python scripts/update_checklist.py <export.jsonl>`. Games in its hand-kept `digital` list show as "Digital only"
+(the club printed no programme) and are carried over.
 
 Programme covers work the same way: `assets/programmes/<match id>.jpg`, cropped to the cover, listed in
 `data/programmes.json`. A game with both shows them side by side.

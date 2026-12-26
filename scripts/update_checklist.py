@@ -3,7 +3,8 @@
     python scripts/update_checklist.py <export.jsonl>
 
 The export has one JSON object per line: {"id": "MATCH-000001", "data": {"programme": true, "ticket": false}, ...}.
-Only the match ids whose programme is ticked are kept.
+Only the match ids whose programme is ticked are kept. The hand-kept "digital" list (games whose club printed no
+programme) is carried over from the current file.
 """
 import datetime
 import json
@@ -38,12 +39,15 @@ def main(export):
     if owned - games:
         print("Not Coventry first-team games, left out:", ", ".join(sorted(owned - games)))
     owned &= games
+    target = DATA / "programme-checklist.json"
+    digital = json.loads(target.read_text(encoding="utf-8")).get("digital", []) if target.exists() else []
     out = {
-        "note": "Coventry first-team games whose programme Carl has ticked on the tick list (written by scripts/update_checklist.py). Every other Coventry game shows as missing.",
+        "note": "Coventry first-team games whose programme Carl has ticked on the tick list (written by scripts/update_checklist.py). Games in digital (hand-kept) had no printed programme; every other Coventry game shows as missing.",
         "updated": datetime.date.today().isoformat(),
+        "digital": sorted(digital),
         "owned": sorted(owned),
     }
-    (DATA / "programme-checklist.json").write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    target.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{len(owned)} of {len(games)} programmes ticked")
 
 
