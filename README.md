@@ -79,8 +79,11 @@ Each folder goes to the game logged on that date. Photos straight off the phone 
 name to the folder. Added photos move to `photos-inbox/_added`; anything it can't match stays put and is
 listed with the reason. The inbox itself is never uploaded to GitHub.
 
-## My match tickets
+## My match tickets and programmes
 
 A photo of my ticket shows on its match page (🎟️ My ticket). Images are in `assets/tickets/<match id>.jpg`, listed in
 `data/tickets.json`. This repository is public, so paint over names, supporter numbers, ticket numbers and barcodes
 in the image itself before adding it, and never commit the original photo.
+
+Programme covers work the same way: `assets/programmes/<match id>.jpg`, cropped to the cover, listed in
+`data/programmes.json`. A game with both shows them side by side.
