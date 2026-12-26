@@ -70,9 +70,12 @@ let PROGRAMMES = {};
 // data/season-tickets.json: Carl's own season tickets, oldest first (hand-kept, optional). Each card has the
 // season or seasons it was used for, an optional name, and its pictures (front and back).
 let SEASONTIX = [];
+// data/programme-checklist.json: the programmes ticked on Carl's tick list (written by scripts/update_checklist.py)
+let CHECKLIST = { owned: [] };
 const COLLECTION = {
   tickets: { title: "My tickets", one: "Ticket", icon: "🎟️", pics: () => TICKETS },
   programmes: { title: "My programmes", one: "Programme", icon: "📖", pics: () => PROGRAMMES },
+  checklist: { title: "Programme checklist", icon: "✅" },
   seasons: { title: "My season tickets", one: "Season ticket", icon: "🎫", pics: () => SEASONTIX },
   photos: { title: "My match photos", one: "Photo", icon: "📷", pics: () => MPHOTOS },
 };
@@ -4221,7 +4224,8 @@ function start() {
     return `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
   }
   // ---- My collection: every ticket stub, programme cover and match photo, each kind on its own page
-  // (#collection/tickets, /programmes, /seasons, /photos), in the My Collection tab.
+  // (#collection/tickets, /programmes, /seasons, /photos), in the My Collection tab. /checklist lists the
+  // Coventry programmes Carl has and those missing.
   // The season picker shows everything together, everything under season headings, or one season.
   // Coventry games (first team and youth) come first, then every other game in a section of its own.
   let colSeason = "";
@@ -4233,11 +4237,56 @@ function start() {
   }
   // Pictures, not games: a game can have several photos
   function collectionCount(k) {
+    if (k === "checklist") return `${CHECKLIST.owned.length} of ${seniorAsc.length}`;
     let pics = COLLECTION[k].pics();
     if (k === "seasons") return pics.length;
     return collectionGames(k).reduce((n, m) => n + collectionPics(k, m).length, 0);
   }
+  function collectionNav(k) {
+    return `<h2>My Collection</h2><div class="col-nav">${Object.keys(COLLECTION)
+      .map((x) => `<a class="btn${x === k ? " on" : ""}" href="#collection/${x}"${x === k ? ' aria-current="page"' : ""}>${COLLECTION[x].icon} ${COLLECTION[x].title} (${collectionCount(x)})</a>`)
+      .join("")}</div>`;
+  }
+  // Every Coventry first-team game by season, each marked as have or missing
+  let checkShow = "all";
+  function checklistPage() {
+    let owned = new Set(CHECKLIST.owned),
+      have = (m) => owned.has(m.id),
+      kinds = {
+        all: ["All games", seniorAsc],
+        missing: ["Missing", seniorAsc.filter((m) => !have(m))],
+        have: ["Have", seniorAsc.filter(have)],
+      },
+      list = kinds[checkShow][1],
+      place = (m) => (m.neutral || m.stadium === "Wembley Stadium" ? "neutral" : m.home === "Coventry City" ? "home" : "away"),
+      row = (m) =>
+        `<li class="${have(m) ? "have" : "miss"}"><a href="#${m.id}"><b>${E(m.opponent)}</b><span>${E(nice(m.iso))}, ${place(m)}, ${E(compLabel(m))}</span></a><em>${have(m) ? "✓ Have" : "Missing"}</em></li>`,
+      total = [...group(seniorAsc, (m) => m.season)].reduce((o, [s, l]) => ((o[s] = l), o), {});
+    tab("collection");
+    $("collection").innerHTML =
+      collectionNav("checklist") +
+      `<p class="chk-sum"><b>${owned.size}</b> programmes I have, <b>${kinds.missing[1].length}</b> missing, out of ${plural(seniorAsc.length, "Coventry game")}.${CHECKLIST.updated ? ` Updated ${E(nice(CHECKLIST.updated))}.` : ""}</p>` +
+      `<div class="col-nav" role="group" aria-label="Which programmes to show">${Object.entries(kinds)
+        .map(([v, [label, l]]) => `<button class="btn${v === checkShow ? " on" : ""}" data-chk="${v}" aria-pressed="${v === checkShow}">${label} (${l.length})</button>`)
+        .join("")}</div>` +
+      (list.length
+        ? [...group(list, (m) => m.season)]
+            .map(([s, l]) => `<h3 class="sec">${E(s)} <small>${total[s].filter(have).length} of ${total[s].length}</small></h3><ul class="chk">${l.map(row).join("")}</ul>`)
+            .join("")
+        : `<p>${checkShow === "missing" ? "None missing." : "None ticked yet."}</p>`);
+    $("collection")
+      .querySelectorAll("[data-chk]")
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            checkShow = b.dataset.chk;
+            checklistPage();
+            $("collection").querySelector(`[data-chk="${checkShow}"]`).focus();
+          }),
+      );
+  }
   function collectionPage(k) {
+    if (k === "checklist") return checklistPage();
     let c = COLLECTION[k],
       pics = c.pics(),
       ms = collectionGames(k),
@@ -4266,9 +4315,7 @@ function start() {
       opt = (v, label) => `<option value="${EA(v)}"${v === show ? " selected" : ""}>${E(label)}</option>`;
     tab("collection");
     $("collection").innerHTML =
-      `<h2>My Collection</h2><div class="col-nav">${Object.keys(COLLECTION)
-        .map((x) => `<a class="btn${x === k ? " on" : ""}" href="#collection/${x}"${x === k ? ' aria-current="page"' : ""}>${COLLECTION[x].icon} ${COLLECTION[x].title} (${collectionCount(x)})</a>`)
-        .join("")}</div>` +
+      collectionNav(k) +
       (k === "seasons" && collectionCount(k)
         ? [...pics]
             .reverse()
@@ -4467,14 +4514,15 @@ Promise.all([
     if (!r.ok) throw new Error(r.status + " " + r.statusText);
     return r.json();
   }),
-  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets"].map(optional),
+  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets", "programme-checklist"].map(optional),
 ])
-  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st]) => {
+  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st, ck]) => {
     if (tk?.matches) TICKETS = tk.matches;
     // A ticket for two games shows on both match pages, but only once in My Collection
     for (let t of Object.values(TICKETS).flat()) for (let id of t.also || []) TICKETS[id] = [TICKETS[id] || [], { ...t, also: null, shared: true }].flat();
     if (pg?.matches) PROGRAMMES = pg.matches;
     if (st?.cards) SEASONTIX = st.cards;
+    if (ck?.owned) CHECKLIST = ck;
     if (sb?.subs) SUBS = sb.subs;
     if (lf?.seasons) FINISHES = lf.seasons;
     if (geo?.grounds) GEO = geo.grounds;
