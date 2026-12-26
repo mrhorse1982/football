@@ -97,7 +97,7 @@ function keepRow(list, group, cls = "keep") {
   return `<div class="${cls}">${list
     .map(
       (x, i) =>
-        `<button class="${+x.h > +x.w ? "prog" : "tkt"}" data-lb="${EA(group)}" data-i="${i}" title="${EA(x.caption)}: click to enlarge"><img src="${EA(x.src)}" width="${+x.w}" height="${+x.h}" alt="${EA(x.caption)}" loading="lazy"></button>`,
+        `<button class="${/^assets\/tickets\//.test(x.src) ? (+x.h > +x.w ? "tkt tall" : "tkt") : +x.h > +x.w ? "prog" : "tkt"}" data-lb="${EA(group)}" data-i="${i}" title="${EA(x.caption)}: click to enlarge"><img src="${EA(x.src)}" width="${+x.w}" height="${+x.h}" alt="${EA(x.caption)}" loading="lazy"></button>`,
     )
     .join("")}</div>`;
 }
