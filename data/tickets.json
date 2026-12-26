@@ -599,9 +599,9 @@
   },
   "MATCH-000224": {
    "caption": "My ticket",
-   "src": "assets/tickets/MATCH-000224.jpg",
+   "src": "assets/tickets/MATCH-000224.jpg?v=2",
    "w": 1200,
-   "h": 689
+   "h": 1200
   },
   "MATCH-000225": {
    "src": "assets/tickets/MATCH-000225.jpg",
