@@ -62,6 +62,25 @@ let SUBS = {};
 let GPHOTOS = {};
 // data/photos.json: Carl's own photos from each match (made by scripts/add_photos.py, optional)
 let MPHOTOS = {};
+// data/tickets.json: photos of Carl's own match tickets, private details painted over (hand-kept, optional)
+let TICKETS = {};
+// data/programmes.json: covers of Carl's own match programmes (hand-kept, optional)
+let PROGRAMMES = {};
+// Match page section with my ticket, my programme or both side by side; each opens in the lightbox
+function keepsakes(m) {
+  let t = TICKETS[m.id],
+    p = PROGRAMMES[m.id],
+    list = [t, p].filter(Boolean),
+    group = "keep:" + m.id;
+  if (!list.length) return "";
+  LB.groups[group] = list;
+  return `<h3 class="sec">${t ? "🎟️" : "📖"} My ${t && p ? "ticket and programme" : t ? "ticket" : "programme"}</h3><div class="keep">${list
+    .map(
+      (x, i) =>
+        `<button class="${x === p ? "prog" : "tkt"}" data-lb="${EA(group)}" data-i="${i}" title="${EA(x.caption)}: click to enlarge"><img src="${EA(x.src)}" width="${+x.w}" height="${+x.h}" alt="${EA(x.caption)}" loading="lazy"></button>`,
+    )
+    .join("")}</div>`;
+}
 let GEO = {};
 // data/league-finishes.json: where Coventry finished in the league each season (hand-kept, optional)
 let FINISHES = {};
@@ -3787,6 +3806,7 @@ function start() {
         ? ((LB.groups[m.id] = MPHOTOS[m.id]),
           `<h3 class="sec">📷 My photos (${MPHOTOS[m.id].length})</h3>${photoGrid(MPHOTOS[m.id], m.id)}`)
         : "") +
+      keepsakes(m) +
       `<div class="mp-cols"><div><h3 class="sec">Match timeline</h3><div class="mp-tl">${
         evs
           .map((x) => {
@@ -4291,9 +4311,11 @@ Promise.all([
     if (!r.ok) throw new Error(r.status + " " + r.statusText);
     return r.json();
   }),
-  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes"].map(optional),
+  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes"].map(optional),
 ])
-  .then(([d, f, c, so, sb, gp, mp, geo, lf]) => {
+  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg]) => {
+    if (tk?.matches) TICKETS = tk.matches;
+    if (pg?.matches) PROGRAMMES = pg.matches;
     if (sb?.subs) SUBS = sb.subs;
     if (lf?.seasons) FINISHES = lf.seasons;
     if (geo?.grounds) GEO = geo.grounds;

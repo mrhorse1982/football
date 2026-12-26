@@ -1,0 +1,11 @@
+{
+ "note": "Pictures of Carl's own match programmes: match id -> cover, cropped to the programme itself (hand-kept).",
+ "matches": {
+  "MATCH-000001": {
+   "src": "assets/programmes/MATCH-000001.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1045
+  }
+ }
+}
