@@ -87,3 +87,5 @@ in the image itself before adding it, and never commit the original photo.
 
 Programme covers work the same way: `assets/programmes/<match id>.jpg`, cropped to the cover, listed in
 `data/programmes.json`. A game with both shows them side by side.
+The Overview's "My collection" section opens a page of all the tickets, one of all the programmes and one of all
+the match photos, with a season picker. They fill themselves from these two files and `data/photos.json`.

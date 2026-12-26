@@ -66,6 +66,11 @@ let MPHOTOS = {};
 let TICKETS = {};
 // data/programmes.json: covers of Carl's own match programmes (hand-kept, optional)
 let PROGRAMMES = {};
+const COLLECTION = {
+  tickets: { title: "My tickets", one: "Ticket", icon: "🎟️", pics: () => TICKETS },
+  programmes: { title: "My programmes", one: "Programme", icon: "📖", pics: () => PROGRAMMES },
+  photos: { title: "My match photos", one: "Photo", icon: "📷", pics: () => MPHOTOS },
+};
 // Match page section with my ticket, my programme or both side by side; each opens in the lightbox
 function keepsakes(m) {
   let t = TICKETS[m.id],
@@ -390,7 +395,7 @@ function start() {
     .join("");
   $("main").innerHTML =
     tabs.map((x) => `<section id="${x[0]}" class="${x[0] === "home" ? "" : "hide"}"></section>`).join("") +
-    `<section id="player" class="hide"></section><section id="match" class="hide"></section><section id="ground" class="hide"></section><section id="comp" class="hide"></section>`;
+    `<section id="player" class="hide"></section><section id="match" class="hide"></section><section id="ground" class="hide"></section><section id="comp" class="hide"></section><section id="collection" class="hide"></section>`;
   // Back button lives in the sticky menu bar, so it is always on screen on every tab and page
   $("nav").insertAdjacentHTML(
     "afterbegin",
@@ -453,6 +458,7 @@ function start() {
     if (s.v === "player") return "#player/" + encodeURIComponent(s.a);
     if (s.v === "ground") return "#ground/" + encodeURIComponent(s.a);
     if (s.v === "comp") return "#comp/" + encodeURIComponent(s.a) + (s.m ? "/" + s.m : "");
+    if (s.v === "collection") return "#collection/" + s.a;
     if (s.v === "teams" && s.q) return "#teams/" + encodeURIComponent(s.q);
     if (SUB[s.v] && s.s && s.s !== SUB[s.v].def()) return "#" + s.v + "/" + encodeURIComponent(s.s);
     return s.v === "home" ? location.pathname + location.search : "#" + s.v;
@@ -469,6 +475,7 @@ function start() {
       a = decodeURIComponent(rest.join("/"));
       return isComp(a) ? { v, a, m } : { v: "stats", s: "competitions" };
     }
+    if (v === "collection") return { v, a: COLLECTION[a] ? a : "tickets" };
     if (v === "teams" && a) return { v, q: a };
     if (SUB[v] && a) drawTab(v);
     if (SUB[v] && a) return $(v).querySelector(`[${SUB[v].attr}="${CSS.escape(a)}"]`) ? { v, s: a } : { v };
@@ -481,6 +488,7 @@ function start() {
     }
     if (s.v === "player" || s.v === "ground") return s.a;
     if (s.v === "comp") return s.a + (s.m === "all" ? " (all games)" : "");
+    if (s.v === "collection") return COLLECTION[s.a].title;
     if (s.v === "teams" && s.q) return s.q;
     if (SUB[s.v] && s.s && s.s !== SUB[s.v].def()) return `${TABNAME[s.v]} › ${subLabel(s.v, s.s)}`;
     return TABNAME[s.v] || "Overview";
@@ -490,6 +498,7 @@ function start() {
     else if (s.v === "player") playerPage(s.a);
     else if (s.v === "ground") groundPage(s.a);
     else if (s.v === "comp") compPage(s.a, s.m);
+    else if (s.v === "collection") collectionPage(s.a);
     else if (s.v === "teams" && s.q) {
       tab("teams");
       $("tq").value = s.q;
@@ -680,7 +689,7 @@ function start() {
       )
       .join(
         "",
-      )}</div><div id="otd">${onThisDay()}</div><h2>Recent Coventry senior matches</h2>${senior.slice(0, 5).map(card).join("")}${nextMatches()}<p class="meta">Data updated ${E(DB.built || "")}${DB.source ? " from " + E(DB.source) : ""} · latest match ${E(DB.matches[0]?.date)}</p>`;
+      )}</div><div id="otd">${onThisDay()}</div>${collectionLinks()}<h2>Recent Coventry senior matches</h2>${senior.slice(0, 5).map(card).join("")}${nextMatches()}<p class="meta">Data updated ${E(DB.built || "")}${DB.source ? " from " + E(DB.source) : ""} · latest match ${E(DB.matches[0]?.date)}</p>`;
   }
   {
     let yrs = DB.matches.map((m) => m.iso).sort();
@@ -3604,6 +3613,8 @@ function start() {
     }
     let a = e.target.closest('a[href^="#MATCH-"]');
     if (a && openMatch(a.getAttribute("href").slice(1))) return e.preventDefault();
+    let col = e.target.closest('a[href^="#collection/"]');
+    if (col) return e.preventDefault(), go({ v: "collection", a: col.getAttribute("href").split("/")[1] });
     // Clicking a match card opens its own page instead of expanding in the list
     let sm = e.target.closest("details.match > summary");
     if (sm && !e.target.closest("[data-teamlink]") && openMatch(sm.parentNode.id)) e.preventDefault();
@@ -4139,6 +4150,66 @@ function start() {
   }
   function plural(n, w) {
     return `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+  }
+  // ---- My collection: every ticket stub, programme cover and match photo, each kind on its own page
+  // (#collection/tickets, /programmes, /photos), opened from the Overview.
+  // The season picker shows everything together, everything under season headings, or one season.
+  let colSeason = "";
+  function collectionGames(k) {
+    let pics = COLLECTION[k].pics();
+    // not ALLM: the Overview is drawn before that exists
+    return DB.matches.filter((m) => [pics[m.id] || []].flat().length).sort((a, b) => a.iso.localeCompare(b.iso) || a.id.localeCompare(b.id));
+  }
+  // Pictures, not games: a game can have several photos
+  function collectionCount(k) {
+    let pics = COLLECTION[k].pics();
+    return collectionGames(k).reduce((n, m) => n + [pics[m.id]].flat().length, 0);
+  }
+  function collectionLinks() {
+    let cards = Object.keys(COLLECTION)
+      .map((k) => {
+        let c = COLLECTION[k],
+          m = collectionGames(k)[0],
+          p = m && [c.pics()[m.id]].flat()[0];
+        return m
+          ? `<a class="col-card" href="#collection/${k}"><span class="col-pic"><img src="${EA(p.thumb || p.src)}" alt="" loading="lazy"></span><span><b>${c.icon} ${c.title}</b><span class="sub">${collectionCount(k)} so far · see them all →</span></span></a>`
+          : "";
+      })
+      .join("");
+    return cards ? `<h2 class="col-h">My collection</h2><div class="col-cards">${cards}</div>` : "";
+  }
+  function collectionPage(k) {
+    let c = COLLECTION[k],
+      pics = c.pics(),
+      ms = collectionGames(k),
+      bySeason = [...group(ms, (m) => m.season)],
+      show = colSeason === "by" || bySeason.some(([s]) => s === colSeason) ? colSeason : "",
+      who = (m) => (m.cov ? m.opponent : `${m.home} v ${m.away}`),
+      tile = (m) =>
+        `<a href="#${m.id}"><b>${E(who(m))}<span>${E(nice(m.iso))}</span></b><img src="${EA(pics[m.id].src)}" width="${+pics[m.id].w}" height="${+pics[m.id].h}" alt="${EA(`${c.one}: ${m.home} v ${m.away}`)}" loading="lazy"></a>`,
+      photos = (m) => (
+        (LB.groups["col:" + m.id] = pics[m.id].map((p) => ({ ...p, match: m.id }))),
+        `<div class="col-game"><a href="#${m.id}"><b>${E(who(m))}, ${E(nice(m.iso))}</b></a>${photoGrid(LB.groups["col:" + m.id], "col:" + m.id)}</div>`
+      ),
+      grid = (list) => (k === "photos" ? list.map(photos).join("") : `<div class="col-grid ${k}">${list.map(tile).join("")}</div>`),
+      opt = (v, label) => `<option value="${EA(v)}"${v === show ? " selected" : ""}>${E(label)}</option>`;
+    tab("collection");
+    $("collection").innerHTML =
+      `<h2>My collection</h2><div class="col-nav">${Object.keys(COLLECTION)
+        .map((x) => `<a class="btn${x === k ? " on" : ""}" href="#collection/${x}"${x === k ? ' aria-current="page"' : ""}>${COLLECTION[x].icon} ${COLLECTION[x].title} (${collectionCount(x)})</a>`)
+        .join("")}</div>` +
+      (ms.length
+        ? `<label class="col-pick">Show <select id="colSeason">${opt("", "All together")}${opt("by", "All, by season")}${bySeason.map(([s]) => opt(s, s + " only")).join("")}</select></label>` +
+          (show === "by"
+            ? bySeason.map(([s, list]) => `<h3 class="sec">${E(s)}</h3>${grid(list)}`).join("")
+            : grid(show ? ms.filter((m) => m.season === show) : ms))
+        : "<p>None added yet.</p>");
+    if (ms.length)
+      $("colSeason").onchange = (e) => {
+        colSeason = e.target.value;
+        collectionPage(k);
+        $("colSeason").focus();
+      };
   }
   function yearView(y) {
     let ms = yearGames(y),
