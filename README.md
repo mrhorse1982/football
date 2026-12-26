@@ -78,3 +78,9 @@ Each folder goes to the game logged on that date. Photos straight off the phone 
 `photos-inbox` and are matched by the date they were taken. If two games were on the same day, add a team
 name to the folder. Added photos move to `photos-inbox/_added`; anything it can't match stays put and is
 listed with the reason. The inbox itself is never uploaded to GitHub.
+
+## My match tickets
+
+A photo of my ticket shows on its match page (🎟️ My ticket). Images are in `assets/tickets/<match id>.jpg`, listed in
+`data/tickets.json`. This repository is public, so paint over names, supporter numbers, ticket numbers and barcodes
+in the image itself before adding it, and never commit the original photo.

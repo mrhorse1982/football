@@ -1,0 +1,95 @@
+{
+ "note": "Photos of Carl's own match tickets: match id -> image. This site is public: names, supporter numbers, ticket numbers and barcodes must be painted over in the image itself before it is added.",
+ "matches": {
+  "MATCH-000001": {
+   "src": "assets/tickets/MATCH-000001.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 701
+  },
+  "MATCH-000005": {
+   "src": "assets/tickets/MATCH-000005.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 887
+  },
+  "MATCH-000006": {
+   "src": "assets/tickets/MATCH-000006.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 611
+  },
+  "MATCH-000007": {
+   "src": "assets/tickets/MATCH-000007.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 600
+  },
+  "MATCH-000008": {
+   "src": "assets/tickets/MATCH-000008.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 605
+  },
+  "MATCH-000009": {
+   "src": "assets/tickets/MATCH-000009.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 603
+  },
+  "MATCH-000010": {
+   "src": "assets/tickets/MATCH-000010.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 575
+  },
+  "MATCH-000011": {
+   "src": "assets/tickets/MATCH-000011.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 590
+  },
+  "MATCH-000012": {
+   "src": "assets/tickets/MATCH-000012.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 626
+  },
+  "MATCH-000013": {
+   "src": "assets/tickets/MATCH-000013.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 582
+  },
+  "MATCH-000014": {
+   "src": "assets/tickets/MATCH-000014.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 587
+  },
+  "MATCH-000015": {
+   "src": "assets/tickets/MATCH-000015.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 615
+  },
+  "MATCH-000016": {
+   "src": "assets/tickets/MATCH-000016.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 438
+  },
+  "MATCH-000017": {
+   "src": "assets/tickets/MATCH-000017.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 451
+  },
+  "MATCH-000018": {
+   "src": "assets/tickets/MATCH-000018.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 462
+  }
+ }
+}

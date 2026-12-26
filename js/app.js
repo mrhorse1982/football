@@ -62,6 +62,8 @@ let SUBS = {};
 let GPHOTOS = {};
 // data/photos.json: Carl's own photos from each match (made by scripts/add_photos.py, optional)
 let MPHOTOS = {};
+// data/tickets.json: photos of Carl's own match tickets, private details painted over (hand-kept, optional)
+let TICKETS = {};
 let GEO = {};
 // data/league-finishes.json: where Coventry finished in the league each season (hand-kept, optional)
 let FINISHES = {};
@@ -3787,6 +3789,10 @@ function start() {
         ? ((LB.groups[m.id] = MPHOTOS[m.id]),
           `<h3 class="sec">📷 My photos (${MPHOTOS[m.id].length})</h3>${photoGrid(MPHOTOS[m.id], m.id)}`)
         : "") +
+      (TICKETS[m.id]
+        ? ((LB.groups["t:" + m.id] = [TICKETS[m.id]]),
+          `<h3 class="sec">🎟️ My ticket</h3><button class="tkt" data-lb="t:${EA(m.id)}" data-i="0" title="Open ticket"><img src="${EA(TICKETS[m.id].src)}" width="${+TICKETS[m.id].w}" height="${+TICKETS[m.id].h}" alt="My ticket" loading="lazy"></button>`)
+        : "") +
       `<div class="mp-cols"><div><h3 class="sec">Match timeline</h3><div class="mp-tl">${
         evs
           .map((x) => {
@@ -4291,9 +4297,10 @@ Promise.all([
     if (!r.ok) throw new Error(r.status + " " + r.statusText);
     return r.json();
   }),
-  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes"].map(optional),
+  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets"].map(optional),
 ])
-  .then(([d, f, c, so, sb, gp, mp, geo, lf]) => {
+  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk]) => {
+    if (tk?.matches) TICKETS = tk.matches;
     if (sb?.subs) SUBS = sb.subs;
     if (lf?.seasons) FINISHES = lf.seasons;
     if (geo?.grounds) GEO = geo.grounds;
