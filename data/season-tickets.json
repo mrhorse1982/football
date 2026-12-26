@@ -1,0 +1,37 @@
+{
+ "note": "Photos of Carl's own season tickets: season -> pictures. This site is public: names, supporter and card numbers must be painted over in the image itself before it is added.",
+ "seasons": {
+  "2011/12": [
+   {
+    "src": "assets/tickets/season-2011-12-front.jpg",
+    "side": "Front",
+    "caption": "My 2011/12 season ticket, front",
+    "w": 1200,
+    "h": 774
+   },
+   {
+    "src": "assets/tickets/season-2011-12-back.jpg",
+    "side": "Back",
+    "caption": "My 2011/12 season ticket, back",
+    "w": 1200,
+    "h": 756
+   }
+  ],
+  "2012/13": [
+   {
+    "src": "assets/tickets/season-2012-13-front.jpg",
+    "side": "Front",
+    "caption": "My 2012/13 season ticket, front",
+    "w": 1200,
+    "h": 759
+   },
+   {
+    "src": "assets/tickets/season-2012-13-back.jpg",
+    "side": "Back",
+    "caption": "My 2012/13 season ticket, back",
+    "w": 1200,
+    "h": 1841
+   }
+  ]
+ }
+}
