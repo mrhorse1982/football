@@ -3,7 +3,12 @@
 The site is `index.html` plus two files:
 
 - `data/football.json` holds every match, line-up, goal, card, ground and fixture. It is the site's database.
+  Player records are not stored in it: `js/app.js` works them out from the line-ups, which halves the download.
 - `js/app.js` draws all the pages from that file. Season lists, head-to-heads, player pages, records, statistics, ground progress and the match links are all worked out from it, so nothing on the pages is typed in by hand.
+
+Two things keep loading quick: `index.html` starts downloading the data files straight away, and each tab is drawn
+the first time it is opened (`onFirstOpen` in `js/app.js`) rather than all at once. A new data file needs adding to
+the list at the top of `index.html` as well as in `js/app.js`.
 
 ## Updating the site with new matches
 

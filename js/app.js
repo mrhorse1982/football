@@ -288,6 +288,28 @@ function mk(v) {
   let m = String(v).match(/(\d+)(?:\+(\d+))?/);
   return m ? +m[1] * 100 + +(m[2] || 0) : 99999;
 }
+// Every player with the games they played in and the goals they scored, worked out from the line-ups
+// in the match data, so the site does not have to download a second copy of every line-up.
+function buildPlayers(matches) {
+  let P = new Map(),
+    get = (n) => P.get(n) || (P.set(n, { name: n, cov: [], opp: [], goals: [] }), P.get(n));
+  for (let m of matches) {
+    for (let [side, team, other] of [
+      [m.hp, m.home, m.away],
+      [m.ap, m.away, m.home],
+    ])
+      for (let p of side) {
+        if (!p.name) continue;
+        if (p.kind === "cov")
+          get(p.name).cov.push({ id: m.id, date: m.date, season: m.season, opp: m.opponent, comp: p.comp || m.competition, role: p.role, min: p.minutes });
+        else get(p.name).opp.push({ id: m.id, date: m.date, team, opp: other, role: p.role, on: p.on });
+      }
+    for (let e of m.events)
+      if (e.icon === "⚽" && !e.og && e.player)
+        get(e.player).goals.push({ id: m.id, date: m.date, team: e.team, opp: e.team === m.home ? m.away : m.home, min: e.min });
+  }
+  return [...P.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
 function start() {
   const senior = DB.matches.filter((m) => m.category === "Coventry City game"),
     youth = DB.matches.filter((m) => m.category === "Coventry Youth"),
@@ -355,7 +377,20 @@ function start() {
     "afterbegin",
     `<span class="backbar hide"><button id="goBack" title="Go back to the last tab or page you were on">← Back</button></span>`,
   );
+  // Each tab is drawn the first time it is opened, not when the site loads: drawing all of them
+  // up front was most of the wait on a phone. A tab registers its first drawing with
+  // onFirstOpen(); anything that reads a tab's contents must call drawTab() first.
+  const UNDRAWN = {};
+  function onFirstOpen(v, draw) {
+    UNDRAWN[v] = draw;
+  }
+  function drawTab(v) {
+    let draw = UNDRAWN[v];
+    delete UNDRAWN[v];
+    if (draw) draw();
+  }
   function tab(x) {
+    drawTab(x);
     $("nav")
       .querySelectorAll("button")
       .forEach((b) => b.classList.toggle("on", b.dataset.t === x));
@@ -384,10 +419,12 @@ function start() {
     stats: { attr: "data-s", def: () => "overview", show: (v) => stats(v) },
   };
   const curSub = {};
-  const subLabel = (v, x) =>
+  const subLabel = (v, x) => (
+    drawTab(v),
     $(v)
       .querySelector(`[${SUB[v].attr}="${CSS.escape(x)}"]`)
-      ?.childNodes[0]?.textContent.trim() || x;
+      ?.childNodes[0]?.textContent.trim() || x
+  );
   // ---- Browser history: every tab, player page and match page is a history entry, so the
   // site's Back button (and the browser's) returns to the last tab or page you were on.
   // URLs: #seasons, #teams/<team>, #player/<name>, #MATCH-000123 (shareable / bookmarkable)
@@ -414,6 +451,7 @@ function start() {
       return isComp(a) ? { v, a, m } : { v: "stats", s: "competitions" };
     }
     if (v === "teams" && a) return { v, q: a };
+    if (SUB[v] && a) drawTab(v);
     if (SUB[v] && a) return $(v).querySelector(`[${SUB[v].attr}="${CSS.escape(a)}"]`) ? { v, s: a } : { v };
     return TABNAME[v] ? { v } : { v: "home" };
   }
@@ -821,12 +859,14 @@ function start() {
       : `<h2>${s}</h2><p>No Coventry games seen this season.</p>` + seasonCompare();
     decorate($("seasonBody"));
   }
-  $("seasons").innerHTML = `<h2>Seasons</h2><div id="seasonPicker"></div><div id="seasonBody"></div>`;
+  onFirstOpen("seasons", () => {
+    $("seasons").innerHTML = `<h2>Seasons</h2><div id="seasonPicker"></div><div id="seasonBody"></div>`;
+    season(seasons[0]);
+  });
   $("seasons").onclick = (e) => {
     let b = e.target.closest("[data-season]");
     if (b && !b.disabled) go({ v: "seasons", s: b.dataset.season });
   };
-  season(seasons[0]);
   // ---- Teams tab: every team I've seen, as tiles
   const MID = Object.fromEntries(DB.matches.map((m) => [m.id, m]));
   const LEAGUE_OF = Object.fromEntries(DB.teams.map((t) => [t.team, t.league]));
@@ -872,7 +912,7 @@ function start() {
     let w = (x) => (100 * x) / t.h2h;
     return `<div class="wdl-bar" title="W${t.w} D${t.d} L${t.l}"><i class="W" style="width:${w(t.w)}%"></i><i class="D" style="width:${w(t.d)}%"></i><i class="L" style="width:${w(t.l)}%"></i></div>`;
   }
-  $("teams").innerHTML = (() => {
+  function teamsShell() {
     let rivals = TEAMS.filter((t) => t.team !== "Coventry City"),
       most = [...rivals].sort((a, b) => b.apps - a.apps)[0],
       pc = (t) => t.w / t.h2h,
@@ -880,7 +920,7 @@ function start() {
       bogey = rivals.filter((t) => t.h2h >= 3).sort((a, b) => b.l / b.h2h - a.l / a.h2h || b.h2h - a.h2h)[0],
       lg = TEAMS.filter((t) => LEAGUE_OF[t.team]).length;
     return `<h2>Teams Seen</h2><div class="cards"><div class="card"><div class="big">${TEAMS.length}</div>Teams seen</div><div class="card"><div class="big">${lg}/92</div>Current league clubs seen</div><div class="card"><div class="big">${most.apps}</div>Most seen: ${E(most.team)}</div><div class="card"><div class="big">${fav ? Math.round(100 * pc(fav)) + "%" : "–"}</div>Best record v: ${E(fav?.team || "")}</div><div class="card"><div class="big">${bogey ? bogey.l + "/" + bogey.h2h : "–"}</div>Bogey team (losses): ${E(bogey?.team || "")}</div></div><div class="tools"><input id="tq" placeholder="Search team"><select id="td"><option value="">All divisions</option>${["Premier League", "Championship", "League One", "League Two", "Other teams"].map((l) => `<option>${l}</option>`).join("")}</select><select id="ts"><option value="apps">Most seen</option><option value="h2h">Most played v Coventry</option><option value="win">Best win rate v Coventry</option><option value="last">Most recently seen</option><option value="az">A–Z</option></select><span id="tn" class="sub"></span></div><div id="tt" class="tiles"></div>`;
-  })();
+  }
   function teams() {
     let q = $("tq").value.toLowerCase(),
       dv = $("td").value,
@@ -903,40 +943,41 @@ function start() {
       )
       .join("");
   }
-  $("tq").oninput = teams;
-  $("td").onchange = teams;
-  $("ts").onchange = teams;
-  $("tt").addEventListener(
-    "toggle",
-    (e) => {
-      let t = e.target;
-      if (!t.open || t.dataset.done) return;
-      t.dataset.done = 1;
-      let name = t.dataset.team,
-        ps = teamPlayers(name),
-        top = [...ps].sort((a, b) => b.apps - a.apps).slice(0, 10),
-        sc = ps
-          .filter((p) => p.goals)
-          .sort((a, b) => b.goals - a.goals)
-          .slice(0, 10),
-        list = (xs, f) =>
-          xs
-            .map(
-              (p) =>
-                `<p class="hist"><span class="link" data-player="${EA(p.name)}">${E(p.name)}</span> <span class="sub">${f(p)}</span></p>`,
-            )
-            .join("") || "<p class='sub'>None recorded.</p>";
-      t.querySelector(".detail").innerHTML =
-        (name === "Coventry City"
-          ? `<p>${DB.matches.filter((m) => m.cov).length} Coventry games seen.</p>`
-          : oppHistory({ home: name, away: "Coventry City" }, "")) +
-        `<div class="two"><div><h4>Players I've seen most for ${E(name)}</h4>${list(top, (p) => p.apps + " games")}</div><div><h4>Top scorers I've seen for ${E(name)}</h4>${list(sc, (p) => p.goals + " goal" + (p.goals === 1 ? "" : "s"))}</div></div>`;
-    },
-    true,
-  );
-  teams();
-  $("grounds").innerHTML =
-    `<h2>Teams & Grounds</h2>${groundProgress()}<div class="tabs"><button class="on" data-g="clubs">Clubs</button><button data-g="grounds">Grounds</button><button data-g="historic">Historic</button><button data-g="upcoming">Upcoming</button><button data-g="map">🗺️ Map</button></div><div id="gb"></div>`;
+  onFirstOpen("teams", () => {
+    $("teams").innerHTML = teamsShell();
+    $("tq").oninput = teams;
+    $("td").onchange = teams;
+    $("ts").onchange = teams;
+    $("tt").addEventListener(
+      "toggle",
+      (e) => {
+        let t = e.target;
+        if (!t.open || t.dataset.done) return;
+        t.dataset.done = 1;
+        let name = t.dataset.team,
+          ps = teamPlayers(name),
+          top = [...ps].sort((a, b) => b.apps - a.apps).slice(0, 10),
+          sc = ps
+            .filter((p) => p.goals)
+            .sort((a, b) => b.goals - a.goals)
+            .slice(0, 10),
+          list = (xs, f) =>
+            xs
+              .map(
+                (p) =>
+                  `<p class="hist"><span class="link" data-player="${EA(p.name)}">${E(p.name)}</span> <span class="sub">${f(p)}</span></p>`,
+              )
+              .join("") || "<p class='sub'>None recorded.</p>";
+        t.querySelector(".detail").innerHTML =
+          (name === "Coventry City"
+            ? `<p>${DB.matches.filter((m) => m.cov).length} Coventry games seen.</p>`
+            : oppHistory({ home: name, away: "Coventry City" }, "")) +
+          `<div class="two"><div><h4>Players I've seen most for ${E(name)}</h4>${list(top, (p) => p.apps + " games")}</div><div><h4>Top scorers I've seen for ${E(name)}</h4>${list(sc, (p) => p.goals + " goal" + (p.goals === 1 ? "" : "s"))}</div></div>`;
+      },
+      true,
+    );
+    teams();
+  });
   function groundProgress() {
     let total = DB.grounds.length,
       done = DB.grounds.filter((g) => g.visited).length,
@@ -1279,7 +1320,11 @@ function start() {
     let b = e.target.closest("[data-g]");
     if (b) go({ v: "grounds", s: b.dataset.g });
   };
-  gview("clubs");
+  onFirstOpen("grounds", () => {
+    $("grounds").innerHTML =
+      `<h2>Teams & Grounds</h2>${groundProgress()}<div class="tabs"><button class="on" data-g="clubs">Clubs</button><button data-g="grounds">Grounds</button><button data-g="historic">Historic</button><button data-g="upcoming">Upcoming</button><button data-g="map">🗺️ Map</button></div><div id="gb"></div>`;
+    gview("clubs");
+  });
   // ---- All Players tab
   function played(p) {
     return (
@@ -1340,13 +1385,13 @@ function start() {
           year: "numeric",
         })
       : "";
-  $("players").innerHTML = (() => {
+  function playersShell() {
     let cov = DB.players.filter(forCov).length,
       top = [...DB.players].sort((a, b) => played(b) - played(a))[0],
       sc = [...DB.players].sort((a, b) => b.goals.length - a.goals.length)[0],
       allTeams = [...new Set(DB.players.flatMap((p) => PSTAT[p.name].teams))].sort();
     return `<h2>All Players Seen</h2><div class="cards"><div class="card"><div class="big">${DB.players.length.toLocaleString()}</div>Players seen</div><div class="card"><div class="big">${cov}</div>Coventry players</div><div class="card"><div class="big">${(DB.players.length - cov).toLocaleString()}</div>Opposition only</div><div class="card"><div class="big">${played(top)}</div>Most watched: <span class="link" data-player="${EA(top.name)}">${E(top.name)}</span></div><div class="card"><div class="big">${sc.goals.length}</div>Top scorer: <span class="link" data-player="${EA(sc.name)}">${E(sc.name)}</span></div></div><div class="filters"><button class="on" data-pf="all">All</button><button data-pf="cov">Coventry</button><button data-pf="opp">Opposition</button><button data-pf="both">Played for &amp; against</button><button data-pf="goals">Scored</button><button data-pf="cards">Booked or sent off</button><button data-pf="gone">In Memoriam</button></div><div class="tools"><input id="pq" placeholder="Search player"><select id="pteam"><option value="">All teams</option>${allTeams.map((t) => `<option>${E(t)}</option>`).join("")}</select><select id="psort"><option value="games">Most games</option><option value="starts">Most starts</option><option value="goals">Most goals</option><option value="recent">Most recently seen</option><option value="first">First seen</option><option value="cards">Most cards</option><option value="az">A–Z</option><option value="teams">Teams A–Z</option></select><span id="pn" class="sub"></span></div><div id="pt"></div><div id="pmore"></div>`;
-  })();
+  }
   function players() {
     let q = $("pq").value.toLowerCase(),
       team = $("pteam").value,
@@ -1399,9 +1444,13 @@ function start() {
         : "";
   }
   const preset = () => ((pshow = 100), players());
-  $("pq").oninput = preset;
-  $("pteam").onchange = preset;
-  $("psort").onchange = () => ((pdir = 1), preset());
+  onFirstOpen("players", () => {
+    $("players").innerHTML = playersShell();
+    $("pq").oninput = preset;
+    $("pteam").onchange = preset;
+    $("psort").onchange = () => ((pdir = 1), preset());
+    players();
+  });
   $("players").onclick = (e) => {
     if (e.target.id === "pmorebtn") return ((pshow += 200), players());
     let th = e.target.closest("#pt th");
@@ -1429,7 +1478,6 @@ function start() {
       go({ v: "player", a: r.dataset.p });
     }
   };
-  players();
   // ---- Player page: a full page for one player, opened from any player name
   function playerPage(n) {
     let p = DB.players.find((x) => x.name === n);
@@ -1654,7 +1702,9 @@ function start() {
         : "")
     );
   }
-  $("youth").innerHTML = youthView();
+  onFirstOpen("youth", () => {
+    $("youth").innerHTML = youthView();
+  });
   // ---- Other Games tab
   let ogroup = "date",
     ocountry = "";
@@ -1741,7 +1791,9 @@ function start() {
         : "")
     );
   }
-  $("other").innerHTML = otherView();
+  onFirstOpen("other", () => {
+    $("other").innerHTML = otherView();
+  });
   $("other").addEventListener("click", (e) => {
     let b = e.target.closest("[data-og]");
     if (b) go({ v: "other", s: b.dataset.og });
@@ -2868,15 +2920,15 @@ function start() {
       `<p class="meta">Miles are estimated round trips. Streaks count the Coventry senior games I attended, in order.</p>`
     );
   }
-  $("records").innerHTML =
-    '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="teams">Teams</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
   $("records").onclick = (e) => {
     let b = e.target.closest("[data-r]");
     if (b) go({ v: "records", s: b.dataset.r });
   };
-  records();
-  $("stats").innerHTML =
-    '<h2>Statistics</h2><div class="tabs"><button class="on" data-s="overview">Overview</button><button data-s="seasons">Seasons</button><button data-s="players">Players</button><button data-s="teams">Teams</button><button data-s="goals">Goals</button><button data-s="competitions">Competitions</button><button data-s="grounds">Grounds</button><button data-s="other">Other Games</button></div><div id="statBody"></div>';
+  onFirstOpen("records", () => {
+    $("records").innerHTML =
+      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="teams">Teams</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
+    records();
+  });
   // ---- Charts and decoration for the Records and Statistics tabs
   function ricons() {
     return [
@@ -3417,7 +3469,11 @@ function start() {
     let b = e.target.closest("[data-s]");
     if (b) go({ v: "stats", s: b.dataset.s });
   };
-  stats();
+  onFirstOpen("stats", () => {
+    $("stats").innerHTML =
+      '<h2>Statistics</h2><div class="tabs"><button class="on" data-s="overview">Overview</button><button data-s="seasons">Seasons</button><button data-s="players">Players</button><button data-s="teams">Teams</button><button data-s="goals">Goals</button><button data-s="competitions">Competitions</button><button data-s="grounds">Grounds</button><button data-s="other">Other Games</button></div><div id="statBody"></div>';
+    stats();
+  });
   // In Memoriam: people Carl saw who have since died (register from the workbook's
   // Player Memorials sheet, birth dates and second sources in data/memorial-extra.json)
   function memoriam() {
@@ -3453,7 +3509,9 @@ function start() {
       "</div>"
     );
   }
-  $("memoriam").innerHTML = memoriam();
+  onFirstOpen("memoriam", () => {
+    $("memoriam").innerHTML = memoriam();
+  });
   let next = Math.max(...DB.matches.map((m) => +m.id.slice(-6))) + 1;
   $("add").innerHTML =
     `<h2>＋ Add Match</h2><p class="meta">This builds a checked summary of a match. To add it to the site, add the match to the workbook (Visit Log and the event/line-up sheets), then run <code>scripts/build_data.py</code> and commit <code>data/football.json</code>.</p><div class="entry"><div class="entry-grid"><label>Match ID</label><input id="aid" readonly value="MATCH-${String(next).padStart(6, "0")}"><label>Category</label><select id="acat"><option>Coventry City game</option><option>Coventry Youth</option><option>Other</option></select><label>Date</label><input id="adate" type="date"><label>Kick-off</label><input id="akick" type="time"><label>Home team</label><input id="ahome"><label>Away team</label><input id="aaway"><label>Home score</label><input id="ahs" type="number"><label>Away score</label><input id="aas" type="number"><label>Competition</label><input id="acomp"><label>Round / Stage</label><input id="around"><label>Ground</label><input id="aground"><label>Location</label><input id="aloc"></div><h3>Goals</h3><textarea id="agoals" rows="5" placeholder="Team | Scorer | Minute | Penalty Yes/No | Own Goal Yes/No"></textarea><h3>Cards</h3><textarea id="acards" rows="5" placeholder="Team | Player | Minute | Card type"></textarea><h3>Home lineup</h3><textarea id="ahxi" rows="6" placeholder="Player | Starter/Used Substitute/Unused Substitute | On minute | Off minute"></textarea><h3>Away lineup</h3><textarea id="aaxi" rows="6" placeholder="Player | Starter/Used Substitute/Unused Substitute | On minute | Off minute"></textarea><div id="aval" class="valid">Complete required fields.</div><button id="build" type="button">Build validated package</button><pre id="package"></pre></div>`;
@@ -4195,7 +4253,7 @@ function start() {
       )
       .join("")}</div>`;
   }
-  yearView(YEARS[0]);
+  onFirstOpen("year", () => yearView(YEARS[0]));
   $("year").onclick = (e) => {
     let b = e.target.closest("[data-year]");
     if (b) go({ v: "year", s: b.dataset.year });
@@ -4222,35 +4280,18 @@ function start() {
 $("main").innerHTML = "<p>Loading match data…</p>";
 // data/fixtures.json (upcoming games, edited by hand) is optional: the site still works without it
 let FIXTURES = { coventry: [], extra: [] };
+// index.html starts these downloads (window.DATA) before this file arrives, to save time.
+let load = (n) => window.DATA[n];
+let optional = (n) =>
+  load(n)
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
 Promise.all([
-  fetch("data/football.json", { cache: "no-cache" }).then((r) => {
+  load("football").then((r) => {
     if (!r.ok) throw new Error(r.status + " " + r.statusText);
     return r.json();
   }),
-  fetch("data/fixtures.json", { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null),
-  fetch("data/crests.json", { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null),
-  fetch("data/shootouts.json", { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null),
-  fetch("data/subs.json", { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null),
-  fetch("data/grounds-photos.json", { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null),
-  fetch("data/photos.json", { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null),
-  fetch("data/grounds-geo.json", { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null),
-  fetch("data/league-finishes.json", { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null),
+  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes"].map(optional),
 ])
   .then(([d, f, c, so, sb, gp, mp, geo, lf]) => {
     if (sb?.subs) SUBS = sb.subs;
@@ -4260,6 +4301,7 @@ Promise.all([
     if (so?.shootouts) SHOOTOUTS = so.shootouts;
     if (gp?.grounds) GPHOTOS = gp.grounds;
     DB = d;
+    DB.players = buildPlayers(DB.matches);
     if (f) FIXTURES = f;
     if (c?.teams) CRESTS = c.teams;
     if (CRESTS_ON && CRESTS["Coventry City"]) {

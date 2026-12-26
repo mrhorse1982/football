@@ -586,7 +586,6 @@ def main():
         "built": dt.datetime.now().strftime("%d %b %Y %H:%M"),
         "source": src.name,
         "matches": matches,
-        "players": build_players(matches),
         "teams": build_teams(matches, grounds),
         "grounds": grounds,
         "clubrows": build_clubrows(matches, grounds),
@@ -594,13 +593,16 @@ def main():
         "historic": build_historic(wb),
         "upcoming": build_upcoming(wb, grounds),
     }
-    data["memorial"] = build_memorial(wb, matches, data["players"])
+    # Used for the In Memoriam list and the count below. Not written to the file: js/app.js works the
+    # same list out from the line-ups (buildPlayers), which halves the download.
+    players = build_players(matches)
+    data["memorial"] = build_memorial(wb, matches, players)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     senior = [m for m in matches if m["category"] == "Coventry City game"]
     print(f"Wrote {OUT.relative_to(ROOT)}: {len(matches)} matches ({len(senior)} Coventry senior), "
-          f"{len(data['players'])} players, latest {matches[0]['date']} {matches[0]['home']} v {matches[0]['away']}")
+          f"{len(players)} players, latest {matches[0]['date']} {matches[0]['home']} v {matches[0]['away']}")
 
 
 if __name__ == "__main__":
