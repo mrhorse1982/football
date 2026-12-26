@@ -39,6 +39,12 @@ The Overview's "Next 5 matches" list comes from `data/fixtures.json`, which you 
 - To add any other game you plan to go to, copy the `_example` entry into the `extra` list and fill it in. It will appear in date order.
 - Games drop off the list once their date has passed, or once the match has been logged from the workbook.
 
+## Final league positions
+
+The banner at the top of each season page (Seasons tab) comes from `data/league-finishes.json`, which is kept by
+hand because the workbook doesn't hold it. When a season ends, copy the last line, change the season and figures,
+and add `"move": "promoted"` or `"relegated"` if it applies. Until then the page says the season is in progress.
+
 ## My Years tab
 
 A review of each calendar year, January to December, worked out from `data/football.json`. The newest year

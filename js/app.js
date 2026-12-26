@@ -63,6 +63,8 @@ let GPHOTOS = {};
 // data/photos.json: Carl's own photos from each match (made by scripts/add_photos.py, optional)
 let MPHOTOS = {};
 let GEO = {};
+// data/league-finishes.json: where Coventry finished in the league each season (hand-kept, optional)
+let FINISHES = {};
 // Small camera tag for match lists: shows how many of my photos a game has
 function pcam(m) {
   let n = (MPHOTOS[m.id] || []).length;
@@ -681,6 +683,32 @@ function start() {
       return `<button data-season="${s}" class="${s === cur ? "on" : ""}${ms.length ? "" : " empty"}" ${ms.length ? "" : "disabled"} title="${ms.length ? `${t.g} games · W${t.w} D${t.d} L${t.l}` : "No games"}">${s.replace("/", "–")}${ms.length ? `<span class="mini"><i class="W" style="flex:${t.w}"></i><i class="D" style="flex:${t.d}"></i><i class="L" style="flex:${t.l}"></i></span>` : '<span class="mini"></span>'}</button>`;
     }).join("")}</div>`;
   }
+  const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  const MOVES = { promoted: ["▲", "Promoted"], relegated: ["▼", "Relegated"] },
+    HOW = { champions: "as champions", "runners-up": "as runners-up", playoffs: "through the play-offs" };
+  // Banner with Coventry's final league position. This is the whole season's table, not just the games I saw.
+  function finishBanner(s, ms) {
+    let f = FINISHES[s];
+    if (!f) {
+      if (s !== ALL_SEASONS[0]) return "";
+      let divs = Object.values(FINISHES).map((x) => x.division),
+        lg = ms.find((m) => divs.includes(m.competition));
+      return `<div class="finish"><div class="fin-pos">–</div><div><b>${lg ? E(lg.competition) + ": season" : "Season"} in progress</b><div class="sub">Coventry's final league position will show here when the season ends.</div></div></div>`;
+    }
+    let mv = MOVES[f.move];
+    return `<div class="finish ${mv ? f.move : ""}"><div class="fin-pos">${nth(f.pos)}</div><div><b>Coventry finished ${nth(f.pos)} of ${f.teams} in ${inDiv(f)}</b>${mv ? `<span class="fin-move">${mv[0]} ${mv[1]}${HOW[f.how] ? " " + HOW[f.how] : ""}</span>` : ""}<div class="sub">All ${f.p} league games: W${f.w} D${f.d} L${f.l} · goals ${f.gf}–${f.ga} · ${f.pts} points</div>${f.note ? `<div class="sub">${E(f.note)}</div>` : ""}</div></div>`;
+  }
+  // "the Championship", but "League One"
+  function inDiv(f) {
+    return (/^League /.test(f.division) ? "" : "the ") + E(f.division);
+  }
+  function finishLabel(s) {
+    let f = FINISHES[s],
+      mv = f && MOVES[f.move];
+    return f
+      ? `<span title="${EA(`${nth(f.pos)} in ${inDiv(f)}${mv ? ", " + mv[1].toLowerCase() : ""}`)}">${E(s)} <span class="fin-tag ${mv ? f.move : ""}">${nth(f.pos)}${mv ? " " + mv[0] : ""}</span></span>`
+      : E(s);
+  }
   function seasonCompare() {
     return chart(
       "Compare all seasons",
@@ -688,6 +716,7 @@ function start() {
         let t = seasonTally(senior.filter((m) => m.season === s));
         return {
           label: s,
+          html: finishLabel(s),
           parts: [
             ["W", t.w],
             ["D", t.d],
@@ -697,7 +726,7 @@ function start() {
         };
       }),
       { legend: wdlLegend() },
-    );
+    ) + (Object.keys(FINISHES).length ? '<p class="sub">Bars are the games I saw. Beside each season is where Coventry finished in their division: ▲ promoted, ▼ relegated.</p>' : "");
   }
   function season(s) {
     let ms = senior.filter((m) => m.season === s),
@@ -730,6 +759,7 @@ function start() {
     $("seasonPicker").innerHTML = seasonPills(s);
     $("seasonBody").innerHTML = ms.length
       ? `<h2>${s.replace("/", "–")} season</h2>` +
+        finishBanner(s, ms) +
         statCards([
           [t.g, "Coventry games", "⚽", `${homeN} home · ${t.g - homeN} away/neutral`],
           [`W${t.w} D${t.d} L${t.l}`, "Record", "📊", `${Math.round((100 * t.w) / t.g)}% won`],
@@ -4218,9 +4248,13 @@ Promise.all([
   fetch("data/grounds-geo.json", { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null),
+  fetch("data/league-finishes.json", { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null),
 ])
-  .then(([d, f, c, so, sb, gp, mp, geo]) => {
+  .then(([d, f, c, so, sb, gp, mp, geo, lf]) => {
     if (sb?.subs) SUBS = sb.subs;
+    if (lf?.seasons) FINISHES = lf.seasons;
     if (geo?.grounds) GEO = geo.grounds;
     if (mp?.matches) MPHOTOS = mp.matches;
     if (so?.shootouts) SHOOTOUTS = so.shootouts;
