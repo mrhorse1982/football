@@ -69,6 +69,7 @@ let PROGRAMMES = {};
 const COLLECTION = {
   tickets: { title: "My tickets", one: "Ticket", icon: "🎟️", pics: () => TICKETS },
   programmes: { title: "My programmes", one: "Programme", icon: "📖", pics: () => PROGRAMMES },
+  photos: { title: "My match photos", one: "Photo", icon: "📷", pics: () => MPHOTOS },
 };
 // Match page section with my ticket, my programme or both side by side; each opens in the lightbox
 function keepsakes(m) {
@@ -4150,20 +4151,28 @@ function start() {
   function plural(n, w) {
     return `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
   }
-  // ---- My collection: every ticket stub and every programme cover, each on its own page
-  // (#collection/tickets, #collection/programmes), opened from the Overview. Pictures link to their match.
+  // ---- My collection: every ticket stub, programme cover and match photo, each kind on its own page
+  // (#collection/tickets, /programmes, /photos), opened from the Overview.
+  // The season picker shows everything together, everything under season headings, or one season.
+  let colSeason = "";
   function collectionGames(k) {
     let pics = COLLECTION[k].pics();
     // not ALLM: the Overview is drawn before that exists
-    return DB.matches.filter((m) => pics[m.id]).sort((a, b) => a.iso.localeCompare(b.iso) || a.id.localeCompare(b.id));
+    return DB.matches.filter((m) => [pics[m.id] || []].flat().length).sort((a, b) => a.iso.localeCompare(b.iso) || a.id.localeCompare(b.id));
+  }
+  // Pictures, not games: a game can have several photos
+  function collectionCount(k) {
+    let pics = COLLECTION[k].pics();
+    return collectionGames(k).reduce((n, m) => n + [pics[m.id]].flat().length, 0);
   }
   function collectionLinks() {
     let cards = Object.keys(COLLECTION)
       .map((k) => {
         let c = COLLECTION[k],
-          ms = collectionGames(k);
-        return ms.length
-          ? `<a class="col-card" href="#collection/${k}"><span class="col-pic"><img src="${EA(c.pics()[ms[0].id].src)}" alt="" loading="lazy"></span><span><b>${c.icon} ${c.title}</b><span class="sub">${ms.length} so far · see them all →</span></span></a>`
+          m = collectionGames(k)[0],
+          p = m && [c.pics()[m.id]].flat()[0];
+        return m
+          ? `<a class="col-card" href="#collection/${k}"><span class="col-pic"><img src="${EA(p.thumb || p.src)}" alt="" loading="lazy"></span><span><b>${c.icon} ${c.title}</b><span class="sub">${collectionCount(k)} so far · see them all →</span></span></a>`
           : "";
       })
       .join("");
@@ -4172,23 +4181,35 @@ function start() {
   function collectionPage(k) {
     let c = COLLECTION[k],
       pics = c.pics(),
-      ms = collectionGames(k);
+      ms = collectionGames(k),
+      bySeason = [...group(ms, (m) => m.season)],
+      show = colSeason === "by" || bySeason.some(([s]) => s === colSeason) ? colSeason : "",
+      name = (m) => `${m.cov ? m.opponent : `${m.home} v ${m.away}`}, ${nice(m.iso)}`,
+      tile = (m) =>
+        `<a href="#${m.id}"><b>${E(name(m))}</b><img src="${EA(pics[m.id].src)}" width="${+pics[m.id].w}" height="${+pics[m.id].h}" alt="${EA(`${c.one}: ${m.home} v ${m.away}`)}" loading="lazy"></a>`,
+      photos = (m) => (
+        (LB.groups["col:" + m.id] = pics[m.id].map((p) => ({ ...p, match: m.id }))),
+        `<div class="col-game"><a href="#${m.id}"><b>${E(name(m))}</b></a>${photoGrid(LB.groups["col:" + m.id], "col:" + m.id)}</div>`
+      ),
+      grid = (list) => (k === "photos" ? list.map(photos).join("") : `<div class="col-grid ${k}">${list.map(tile).join("")}</div>`),
+      opt = (v, label) => `<option value="${EA(v)}"${v === show ? " selected" : ""}>${E(label)}</option>`;
     tab("collection");
     $("collection").innerHTML =
       `<h2>My collection</h2><div class="col-nav">${Object.keys(COLLECTION)
-        .map((x) => `<a class="btn${x === k ? " on" : ""}" href="#collection/${x}"${x === k ? ' aria-current="page"' : ""}>${COLLECTION[x].icon} ${COLLECTION[x].title} (${collectionGames(x).length})</a>`)
-        .join("")}</div><p class="sub">Oldest first. Click a picture to open its match.</p>` +
-      ([...group(ms, (m) => m.season)]
-        .map(
-          ([s, list]) =>
-            `<h3 class="sec">${E(s)}</h3><div class="col-grid ${k}">${list
-              .map(
-                (m) =>
-                  `<a href="#${m.id}"><img src="${EA(pics[m.id].src)}" width="${+pics[m.id].w}" height="${+pics[m.id].h}" alt="${EA(`${c.one}: ${m.home} v ${m.away}`)}" loading="lazy"><b>${E(m.home)} ${m.hs}–${m.as} ${E(m.away)}</b><span class="sub">${E(nice(m.iso))} · ${E(compLabel(m))}</span></a>`,
-              )
-              .join("")}</div>`,
-        )
-        .join("") || `<p>No ${c.title.toLowerCase().replace("my ", "")} added yet.</p>`);
+        .map((x) => `<a class="btn${x === k ? " on" : ""}" href="#collection/${x}"${x === k ? ' aria-current="page"' : ""}>${COLLECTION[x].icon} ${COLLECTION[x].title} (${collectionCount(x)})</a>`)
+        .join("")}</div>` +
+      (ms.length
+        ? `<label class="col-pick">Show <select id="colSeason">${opt("", "All together")}${opt("by", "All, by season")}${bySeason.map(([s]) => opt(s, s + " only")).join("")}</select></label>` +
+          (show === "by"
+            ? bySeason.map(([s, list]) => `<h3 class="sec">${E(s)}</h3>${grid(list)}`).join("")
+            : grid(show ? ms.filter((m) => m.season === show) : ms))
+        : "<p>None added yet.</p>");
+    if (ms.length)
+      $("colSeason").onchange = (e) => {
+        colSeason = e.target.value;
+        collectionPage(k);
+        $("colSeason").focus();
+      };
   }
   function yearView(y) {
     let ms = yearGames(y),
