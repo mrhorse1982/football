@@ -4228,6 +4228,7 @@ function start() {
   // ---- My collection: every ticket stub, programme cover and match photo, each kind on its own page
   // (#collection/tickets, /programmes, /seasons, /photos), in the My Collection tab.
   // The season picker shows everything together, everything under season headings, or one season.
+  // Coventry games (first team and youth) come first, then every other game in a section of its own.
   let colSeason = "";
   function collectionGames(k) {
     let pics = COLLECTION[k].pics();
@@ -4259,6 +4260,13 @@ function start() {
         `<div class="col-game"><a href="#${m.id}"><b>${E(who(m))}, ${E(nice(m.iso))}</b></a>${photoGrid(LB.groups["col:" + m.id], "col:" + m.id)}</div>`
       ),
       grid = (list) => (k === "photos" ? list.map(photos).join("") : `<div class="col-grid ${k}">${list.map(tile).join("")}</div>`),
+      pictures = (list) => list.reduce((n, m) => n + [pics[m.id]].flat().length, 0),
+      isCov = (m) => m.category !== "Other",
+      shown = show && show !== "by" ? ms.filter((m) => m.season === show) : ms,
+      parts = [
+        ["Coventry games", shown.filter(isCov)],
+        ["Non-Coventry games", shown.filter((m) => !isCov(m))],
+      ].filter(([, list]) => list.length),
       opt = (v, label) => `<option value="${EA(v)}"${v === show ? " selected" : ""}>${E(label)}</option>`;
     tab("collection");
     $("collection").innerHTML =
@@ -4278,10 +4286,16 @@ function start() {
             .join("")}</div>`
         : ms.length
         ? `<label class="col-pick">Show <select id="colSeason">${opt("", "All together")}${opt("by", "All, by season")}${bySeason.map(([s]) => opt(s, s + " only")).join("")}</select></label>` +
-          (show === "by"
-            ? bySeason.map(([s, list]) => `<h3 class="sec">${E(s)}</h3>${grid(list)}`).join("")
-            : grid(show ? ms.filter((m) => m.season === show) : ms))
+          (parts.length > 1 ? `<button class="btn col-jump" id="colJump">Go to ${parts[1][0].replace("games", "games ↓")}</button>` : "") +
+          parts
+            .map(
+              ([title, list], i) =>
+                `<h3 class="sec" id="colPart${i}">${title} (${plural(pictures(list), "picture")})</h3>` +
+                (show === "by" ? [...group(list, (m) => m.season)].map(([s, l]) => `<h4 class="col-season">${E(s)}</h4>${grid(l)}`).join("") : grid(list)),
+            )
+            .join("")
         : "<p>None added yet.</p>");
+    if ($("colJump")) $("colJump").onclick = () => $("colPart1").scrollIntoView({ behavior: "smooth" });
     if (ms.length)
       $("colSeason").onchange = (e) => {
         colSeason = e.target.value;
