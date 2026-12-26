@@ -372,11 +372,12 @@ function start() {
   function card(m) {
     return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
   }
-  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", teams: "🛡️", grounds: "🏟️", players: "👕", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
+  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", teams: "🛡️", grounds: "🏟️", players: "👕", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
   const tabs = [
     ["home", "Overview"],
     ["seasons", "Seasons"],
     ["year", "My Years"],
+    ["collection", "My Collection"],
     ["teams", "Teams"],
     ["grounds", "Teams & Grounds"],
     ["players", "All Players"],
@@ -395,7 +396,7 @@ function start() {
     .join("");
   $("main").innerHTML =
     tabs.map((x) => `<section id="${x[0]}" class="${x[0] === "home" ? "" : "hide"}"></section>`).join("") +
-    `<section id="player" class="hide"></section><section id="match" class="hide"></section><section id="ground" class="hide"></section><section id="comp" class="hide"></section><section id="collection" class="hide"></section>`;
+    `<section id="player" class="hide"></section><section id="match" class="hide"></section><section id="ground" class="hide"></section><section id="comp" class="hide"></section>`;
   // Back button lives in the sticky menu bar, so it is always on screen on every tab and page
   $("nav").insertAdjacentHTML(
     "afterbegin",
@@ -458,7 +459,7 @@ function start() {
     if (s.v === "player") return "#player/" + encodeURIComponent(s.a);
     if (s.v === "ground") return "#ground/" + encodeURIComponent(s.a);
     if (s.v === "comp") return "#comp/" + encodeURIComponent(s.a) + (s.m ? "/" + s.m : "");
-    if (s.v === "collection") return "#collection/" + s.a;
+    if (s.v === "collection") return "#collection/" + (s.a || "tickets");
     if (s.v === "teams" && s.q) return "#teams/" + encodeURIComponent(s.q);
     if (SUB[s.v] && s.s && s.s !== SUB[s.v].def()) return "#" + s.v + "/" + encodeURIComponent(s.s);
     return s.v === "home" ? location.pathname + location.search : "#" + s.v;
@@ -488,7 +489,7 @@ function start() {
     }
     if (s.v === "player" || s.v === "ground") return s.a;
     if (s.v === "comp") return s.a + (s.m === "all" ? " (all games)" : "");
-    if (s.v === "collection") return COLLECTION[s.a].title;
+    if (s.v === "collection") return COLLECTION[s.a || "tickets"].title;
     if (s.v === "teams" && s.q) return s.q;
     if (SUB[s.v] && s.s && s.s !== SUB[s.v].def()) return `${TABNAME[s.v]} › ${subLabel(s.v, s.s)}`;
     return TABNAME[s.v] || "Overview";
@@ -498,7 +499,7 @@ function start() {
     else if (s.v === "player") playerPage(s.a);
     else if (s.v === "ground") groundPage(s.a);
     else if (s.v === "comp") compPage(s.a, s.m);
-    else if (s.v === "collection") collectionPage(s.a);
+    else if (s.v === "collection") collectionPage(s.a || "tickets");
     else if (s.v === "teams" && s.q) {
       tab("teams");
       $("tq").value = s.q;
@@ -689,7 +690,7 @@ function start() {
       )
       .join(
         "",
-      )}</div><div id="otd">${onThisDay()}</div>${collectionLinks()}<h2>Recent Coventry senior matches</h2>${senior.slice(0, 5).map(card).join("")}${nextMatches()}<p class="meta">Data updated ${E(DB.built || "")}${DB.source ? " from " + E(DB.source) : ""} · latest match ${E(DB.matches[0]?.date)}</p>`;
+      )}</div><div id="otd">${onThisDay()}</div><h2>Recent Coventry senior matches</h2>${senior.slice(0, 5).map(card).join("")}${nextMatches()}<p class="meta">Data updated ${E(DB.built || "")}${DB.source ? " from " + E(DB.source) : ""} · latest match ${E(DB.matches[0]?.date)}</p>`;
   }
   {
     let yrs = DB.matches.map((m) => m.iso).sort();
@@ -4152,31 +4153,17 @@ function start() {
     return `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
   }
   // ---- My collection: every ticket stub, programme cover and match photo, each kind on its own page
-  // (#collection/tickets, /programmes, /photos), opened from the Overview.
+  // (#collection/tickets, /programmes, /photos), in the My Collection tab.
   // The season picker shows everything together, everything under season headings, or one season.
   let colSeason = "";
   function collectionGames(k) {
     let pics = COLLECTION[k].pics();
-    // not ALLM: the Overview is drawn before that exists
-    return DB.matches.filter((m) => [pics[m.id] || []].flat().length).sort((a, b) => a.iso.localeCompare(b.iso) || a.id.localeCompare(b.id));
+    return ALLM.filter((m) => [pics[m.id] || []].flat().length);
   }
   // Pictures, not games: a game can have several photos
   function collectionCount(k) {
     let pics = COLLECTION[k].pics();
     return collectionGames(k).reduce((n, m) => n + [pics[m.id]].flat().length, 0);
-  }
-  function collectionLinks() {
-    let cards = Object.keys(COLLECTION)
-      .map((k) => {
-        let c = COLLECTION[k],
-          m = collectionGames(k)[0],
-          p = m && [c.pics()[m.id]].flat()[0];
-        return m
-          ? `<a class="col-card" href="#collection/${k}"><span class="col-pic"><img src="${EA(p.thumb || p.src)}" alt="" loading="lazy"></span><span><b>${c.icon} ${c.title}</b><span class="sub">${collectionCount(k)} so far · see them all →</span></span></a>`
-          : "";
-      })
-      .join("");
-    return cards ? `<h2 class="col-h">My collection</h2><div class="col-cards">${cards}</div>` : "";
   }
   function collectionPage(k) {
     let c = COLLECTION[k],
@@ -4195,7 +4182,7 @@ function start() {
       opt = (v, label) => `<option value="${EA(v)}"${v === show ? " selected" : ""}>${E(label)}</option>`;
     tab("collection");
     $("collection").innerHTML =
-      `<h2>My collection</h2><div class="col-nav">${Object.keys(COLLECTION)
+      `<h2>My Collection</h2><div class="col-nav">${Object.keys(COLLECTION)
         .map((x) => `<a class="btn${x === k ? " on" : ""}" href="#collection/${x}"${x === k ? ' aria-current="page"' : ""}>${COLLECTION[x].icon} ${COLLECTION[x].title} (${collectionCount(x)})</a>`)
         .join("")}</div>` +
       (ms.length
