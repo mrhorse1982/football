@@ -67,9 +67,12 @@ let MPHOTOS = {};
 let TICKETS = {};
 // data/programmes.json: covers of Carl's own match programmes (hand-kept, optional)
 let PROGRAMMES = {};
+// data/season-tickets.json: Carl's own season tickets, season -> list of pictures (hand-kept, optional)
+let SEASONTIX = {};
 const COLLECTION = {
   tickets: { title: "My tickets", one: "Ticket", icon: "🎟️", pics: () => TICKETS },
   programmes: { title: "My programmes", one: "Programme", icon: "📖", pics: () => PROGRAMMES },
+  seasons: { title: "My season tickets", one: "Season ticket", icon: "🎫", pics: () => SEASONTIX },
   photos: { title: "My match photos", one: "Photo", icon: "📷", pics: () => MPHOTOS },
 };
 // Match page section with my ticket, my programme or both side by side; each opens in the lightbox
@@ -80,11 +83,20 @@ function keepsakes(m) {
     tkt = t.length > 1 ? "tickets" : "ticket",
     group = "keep:" + m.id;
   if (!list.length) return "";
+  return `<h3 class="sec">${t.length ? "🎟️" : "📖"} My ${t.length && p ? tkt + " and programme" : t.length ? tkt : "programme"}</h3>${keepRow(list, group)}`;
+}
+// Season page section with my season ticket for that season
+function seasonTicket(s) {
+  let list = SEASONTIX[s] || [];
+  return list.length ? `<h3 class="sec">🎫 My season ticket</h3>${keepRow(list, "seasontix:" + s)}` : "";
+}
+// Row of pictures that open in the lightbox; upright ones (programmes, some tickets) are narrower
+function keepRow(list, group) {
   LB.groups[group] = list;
-  return `<h3 class="sec">${t.length ? "🎟️" : "📖"} My ${t.length && p ? tkt + " and programme" : t.length ? tkt : "programme"}</h3><div class="keep">${list
+  return `<div class="keep">${list
     .map(
       (x, i) =>
-        `<button class="${x === p ? "prog" : "tkt"}" data-lb="${EA(group)}" data-i="${i}" title="${EA(x.caption)}: click to enlarge"><img src="${EA(x.src)}" width="${+x.w}" height="${+x.h}" alt="${EA(x.caption)}" loading="lazy"></button>`,
+        `<button class="${+x.h > +x.w ? "prog" : "tkt"}" data-lb="${EA(group)}" data-i="${i}" title="${EA(x.caption)}: click to enlarge"><img src="${EA(x.src)}" width="${+x.w}" height="${+x.h}" alt="${EA(x.caption)}" loading="lazy"></button>`,
     )
     .join("")}</div>`;
 }
@@ -942,6 +954,7 @@ function start() {
               `<div class="record"><h3>${x[0]}</h3><p>${x[1]}<span class="meta">${x[2] || ""}</span></p></div>`,
           )
           .join("")}</div>` +
+        seasonTicket(s) +
         `<h3 class="sec">Games</h3>` +
         ms.map(seasonCard).join("") +
         seasonCompare()
@@ -4213,7 +4226,7 @@ function start() {
     return `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
   }
   // ---- My collection: every ticket stub, programme cover and match photo, each kind on its own page
-  // (#collection/tickets, /programmes, /photos), in the My Collection tab.
+  // (#collection/tickets, /programmes, /seasons, /photos), in the My Collection tab.
   // The season picker shows everything together, everything under season headings, or one season.
   let colSeason = "";
   function collectionGames(k) {
@@ -4223,6 +4236,7 @@ function start() {
   // Pictures, not games: a game can have several photos
   function collectionCount(k) {
     let pics = COLLECTION[k].pics();
+    if (k === "seasons") return Object.keys(pics).length;
     return collectionGames(k).reduce((n, m) => n + [pics[m.id]].flat().length, 0);
   }
   function collectionPage(k) {
@@ -4251,7 +4265,18 @@ function start() {
       `<h2>My Collection</h2><div class="col-nav">${Object.keys(COLLECTION)
         .map((x) => `<a class="btn${x === k ? " on" : ""}" href="#collection/${x}"${x === k ? ' aria-current="page"' : ""}>${COLLECTION[x].icon} ${COLLECTION[x].title} (${collectionCount(x)})</a>`)
         .join("")}</div>` +
-      (ms.length
+      (k === "seasons" && collectionCount(k)
+        ? `<div class="col-grid tickets">${Object.keys(pics)
+            .sort()
+            .reverse()
+            .flatMap((s) =>
+              pics[s].map(
+                (p) =>
+                  `<a href="#seasons/${encodeURIComponent(s)}"><b>${E(s)}<span>${E(p.side)}</span></b><img src="${EA(p.src)}" width="${+p.w}" height="${+p.h}" alt="${EA(p.caption)}" loading="lazy"></a>`,
+              ),
+            )
+            .join("")}</div>`
+        : ms.length
         ? `<label class="col-pick">Show <select id="colSeason">${opt("", "All together")}${opt("by", "All, by season")}${bySeason.map(([s]) => opt(s, s + " only")).join("")}</select></label>` +
           (show === "by"
             ? bySeason.map(([s, list]) => `<h3 class="sec">${E(s)}</h3>${grid(list)}`).join("")
@@ -4435,11 +4460,12 @@ Promise.all([
     if (!r.ok) throw new Error(r.status + " " + r.statusText);
     return r.json();
   }),
-  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes"].map(optional),
+  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets"].map(optional),
 ])
-  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg]) => {
+  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st]) => {
     if (tk?.matches) TICKETS = tk.matches;
     if (pg?.matches) PROGRAMMES = pg.matches;
+    if (st?.seasons) SEASONTIX = st.seasons;
     if (sb?.subs) SUBS = sb.subs;
     if (lf?.seasons) FINISHES = lf.seasons;
     if (geo?.grounds) GEO = geo.grounds;
