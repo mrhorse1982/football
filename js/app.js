@@ -4312,7 +4312,7 @@ function start() {
       ),
       grid = (list) => (k === "photos" ? list.map(photos).join("") : `<div class="col-grid ${k}">${list.map(tile).join("")}</div>`),
       pictures = (list) => list.reduce((n, m) => n + collectionPics(k, m).length, 0),
-      isCov = (m) => m.category !== "Other",
+      isCov = (m) => m.category !== "Other" && !collectionPics(k, m).some((p) => p.nonCoventry),
       shown = show && show !== "by" ? ms.filter((m) => m.season === show) : ms,
       parts = [
         ["Coventry games", shown.filter(isCov)],
