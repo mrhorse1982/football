@@ -63,9 +63,10 @@ let GPHOTOS = {};
 // data/photos.json: Carl's own photos from each match (made by scripts/add_photos.py, optional)
 let MPHOTOS = {};
 // data/tickets.json: photos of Carl's own match tickets, private details painted over (hand-kept, optional).
-// A game with more than one ticket has a list of them. A ticket for two games on one day names the other in "also".
+// A game with more than one ticket has a list of them. A ticket for two games names the other in "also".
 let TICKETS = {};
-// data/programmes.json: covers of Carl's own match programmes (hand-kept, optional)
+// data/programmes.json: covers of Carl's own match programmes (hand-kept, optional).
+// A programme for two games names the other in "also".
 let PROGRAMMES = {};
 // data/season-tickets.json: Carl's own season tickets, oldest first (hand-kept, optional). Each card has the
 // season or seasons it was used for, an optional name, and its pictures (front and back).
@@ -82,12 +83,12 @@ const COLLECTION = {
 // Match page section with my ticket, my programme or both side by side; each opens in the lightbox
 function keepsakes(m) {
   let t = [TICKETS[m.id] || []].flat(),
-    p = PROGRAMMES[m.id],
-    list = [...t, p].filter(Boolean),
+    p = [PROGRAMMES[m.id] || []].flat(),
+    list = [...t, ...p],
     tkt = t.length > 1 ? "tickets" : "ticket",
     group = "keep:" + m.id;
   if (!list.length) return "";
-  return `<h3 class="sec">${t.length ? "🎟️" : "📖"} My ${t.length && p ? tkt + " and programme" : t.length ? tkt : "programme"}</h3>${keepRow(list, group)}`;
+  return `<h3 class="sec">${t.length ? "🎟️" : "📖"} My ${t.length && p.length ? tkt + " and programme" : t.length ? tkt : "programme"}</h3>${keepRow(list, group)}`;
 }
 // Row of pictures that open in the lightbox; upright ones (programmes, some tickets) are narrower
 function keepRow(list, group, cls = "keep") {
@@ -4518,9 +4519,9 @@ Promise.all([
 ])
   .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st, ck]) => {
     if (tk?.matches) TICKETS = tk.matches;
-    // A ticket for two games shows on both match pages, but only once in My Collection
-    for (let t of Object.values(TICKETS).flat()) for (let id of t.also || []) TICKETS[id] = [TICKETS[id] || [], { ...t, also: null, shared: true }].flat();
     if (pg?.matches) PROGRAMMES = pg.matches;
+    // A ticket or programme for two games shows on both match pages, but only once in My Collection
+    for (let all of [TICKETS, PROGRAMMES]) for (let x of Object.values(all).flat()) for (let id of x.also || []) all[id] = [all[id] || [], { ...x, also: null, shared: true }].flat();
     if (st?.cards) SEASONTIX = st.cards;
     if (ck?.owned) CHECKLIST = ck;
     if (sb?.subs) SUBS = sb.subs;
