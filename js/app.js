@@ -63,7 +63,7 @@ let GPHOTOS = {};
 // data/photos.json: Carl's own photos from each match (made by scripts/add_photos.py, optional)
 let MPHOTOS = {};
 // data/tickets.json: photos of Carl's own match tickets, private details painted over (hand-kept, optional).
-// A game with more than one ticket has a list of them.
+// A game with more than one ticket has a list of them. A ticket for two games on one day names the other in "also".
 let TICKETS = {};
 // data/programmes.json: covers of Carl's own match programmes (hand-kept, optional)
 let PROGRAMMES = {};
@@ -4225,15 +4225,17 @@ function start() {
   // The season picker shows everything together, everything under season headings, or one season.
   // Coventry games (first team and youth) come first, then every other game in a section of its own.
   let colSeason = "";
+  function collectionPics(k, m) {
+    return [COLLECTION[k].pics()[m.id] || []].flat().filter((p) => !p.shared);
+  }
   function collectionGames(k) {
-    let pics = COLLECTION[k].pics();
-    return ALLM.filter((m) => [pics[m.id] || []].flat().length);
+    return ALLM.filter((m) => collectionPics(k, m).length);
   }
   // Pictures, not games: a game can have several photos
   function collectionCount(k) {
     let pics = COLLECTION[k].pics();
     if (k === "seasons") return pics.length;
-    return collectionGames(k).reduce((n, m) => n + [pics[m.id]].flat().length, 0);
+    return collectionGames(k).reduce((n, m) => n + collectionPics(k, m).length, 0);
   }
   function collectionPage(k) {
     let c = COLLECTION[k],
@@ -4243,11 +4245,10 @@ function start() {
       show = colSeason === "by" || bySeason.some(([s]) => s === colSeason) ? colSeason : "",
       who = (m) => (m.cov ? m.opponent : `${m.home} v ${m.away}`),
       tile = (m) =>
-        [pics[m.id]]
-          .flat()
+        collectionPics(k, m)
           .map(
             (p) =>
-              `<a href="#${m.id}"><b>${E(who(m))}<span>${E(nice(m.iso))}</span></b><img src="${EA(p.src)}" width="${+p.w}" height="${+p.h}" alt="${EA(`${c.one}: ${m.home} v ${m.away}`)}" loading="lazy"></a>`,
+              `<a href="#${m.id}"><b>${E([m, ...(p.also || []).map((id) => MID[id])].map(who).join(" and "))}<span>${E(nice(m.iso))}</span></b><img src="${EA(p.src)}" width="${+p.w}" height="${+p.h}" alt="${EA(`${c.one}: ${m.home} v ${m.away}`)}" loading="lazy"></a>`,
           )
           .join(""),
       photos = (m) => (
@@ -4255,7 +4256,7 @@ function start() {
         `<div class="col-game"><a href="#${m.id}"><b>${E(who(m))}, ${E(nice(m.iso))}</b></a>${photoGrid(LB.groups["col:" + m.id], "col:" + m.id)}</div>`
       ),
       grid = (list) => (k === "photos" ? list.map(photos).join("") : `<div class="col-grid ${k}">${list.map(tile).join("")}</div>`),
-      pictures = (list) => list.reduce((n, m) => n + [pics[m.id]].flat().length, 0),
+      pictures = (list) => list.reduce((n, m) => n + collectionPics(k, m).length, 0),
       isCov = (m) => m.category !== "Other",
       shown = show && show !== "by" ? ms.filter((m) => m.season === show) : ms,
       parts = [
@@ -4470,6 +4471,8 @@ Promise.all([
 ])
   .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st]) => {
     if (tk?.matches) TICKETS = tk.matches;
+    // A ticket for two games shows on both match pages, but only once in My Collection
+    for (let t of Object.values(TICKETS).flat()) for (let id of t.also || []) TICKETS[id] = [TICKETS[id] || [], { ...t, also: null, shared: true }].flat();
     if (pg?.matches) PROGRAMMES = pg.matches;
     if (st?.cards) SEASONTIX = st.cards;
     if (sb?.subs) SUBS = sb.subs;
