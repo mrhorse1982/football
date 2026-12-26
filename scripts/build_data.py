@@ -452,6 +452,7 @@ NEUTRAL_GROUNDS = {"Wembley Stadium": "England"}
 # the club whose ground it is), e.g. county cup finals. Carl confirmed each one.
 NEUTRAL_MATCHES = {
     "MATCH-000146": "England",  # England v Scotland, Euro 2020 finals: a tournament game, not an England home game
+    "MATCH-000181": "Burton Albion",  # Coventry v Bristol City, League Cup 2022: moved to the Pirelli Stadium
     "MATCH-000394": "Wellingborough Town",  # Welford Vics Res v Weldon Utd 'A', 2006 cup final
 }
 

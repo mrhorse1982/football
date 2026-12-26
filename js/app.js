@@ -62,7 +62,8 @@ let SUBS = {};
 let GPHOTOS = {};
 // data/photos.json: Carl's own photos from each match (made by scripts/add_photos.py, optional)
 let MPHOTOS = {};
-// data/tickets.json: photos of Carl's own match tickets, private details painted over (hand-kept, optional)
+// data/tickets.json: photos of Carl's own match tickets, private details painted over (hand-kept, optional).
+// A game with more than one ticket has a list of them.
 let TICKETS = {};
 // data/programmes.json: covers of Carl's own match programmes (hand-kept, optional)
 let PROGRAMMES = {};
@@ -73,13 +74,14 @@ const COLLECTION = {
 };
 // Match page section with my ticket, my programme or both side by side; each opens in the lightbox
 function keepsakes(m) {
-  let t = TICKETS[m.id],
+  let t = [TICKETS[m.id] || []].flat(),
     p = PROGRAMMES[m.id],
-    list = [t, p].filter(Boolean),
+    list = [...t, p].filter(Boolean),
+    tkt = t.length > 1 ? "tickets" : "ticket",
     group = "keep:" + m.id;
   if (!list.length) return "";
   LB.groups[group] = list;
-  return `<h3 class="sec">${t ? "🎟️" : "📖"} My ${t && p ? "ticket and programme" : t ? "ticket" : "programme"}</h3><div class="keep">${list
+  return `<h3 class="sec">${t.length ? "🎟️" : "📖"} My ${t.length && p ? tkt + " and programme" : t.length ? tkt : "programme"}</h3><div class="keep">${list
     .map(
       (x, i) =>
         `<button class="${x === p ? "prog" : "tkt"}" data-lb="${EA(group)}" data-i="${i}" title="${EA(x.caption)}: click to enlarge"><img src="${EA(x.src)}" width="${+x.w}" height="${+x.h}" alt="${EA(x.caption)}" loading="lazy"></button>`,
@@ -4231,7 +4233,13 @@ function start() {
       show = colSeason === "by" || bySeason.some(([s]) => s === colSeason) ? colSeason : "",
       who = (m) => (m.cov ? m.opponent : `${m.home} v ${m.away}`),
       tile = (m) =>
-        `<a href="#${m.id}"><b>${E(who(m))}<span>${E(nice(m.iso))}</span></b><img src="${EA(pics[m.id].src)}" width="${+pics[m.id].w}" height="${+pics[m.id].h}" alt="${EA(`${c.one}: ${m.home} v ${m.away}`)}" loading="lazy"></a>`,
+        [pics[m.id]]
+          .flat()
+          .map(
+            (p) =>
+              `<a href="#${m.id}"><b>${E(who(m))}<span>${E(nice(m.iso))}</span></b><img src="${EA(p.src)}" width="${+p.w}" height="${+p.h}" alt="${EA(`${c.one}: ${m.home} v ${m.away}`)}" loading="lazy"></a>`,
+          )
+          .join(""),
       photos = (m) => (
         (LB.groups["col:" + m.id] = pics[m.id].map((p) => ({ ...p, match: m.id }))),
         `<div class="col-game"><a href="#${m.id}"><b>${E(who(m))}, ${E(nice(m.iso))}</b></a>${photoGrid(LB.groups["col:" + m.id], "col:" + m.id)}</div>`
