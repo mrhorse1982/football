@@ -86,11 +86,6 @@ function keepsakes(m) {
   if (!list.length) return "";
   return `<h3 class="sec">${t.length ? "🎟️" : "📖"} My ${t.length && p ? tkt + " and programme" : t.length ? tkt : "programme"}</h3>${keepRow(list, group)}`;
 }
-// Season page section with my season ticket for that season
-function seasonTicket(s) {
-  let list = SEASONTIX.filter((c) => c.seasons.includes(s)).flatMap((c) => c.pictures);
-  return list.length ? `<h3 class="sec">🎫 My season ticket</h3>${keepRow(list, "seasontix:" + s)}` : "";
-}
 // Row of pictures that open in the lightbox; upright ones (programmes, some tickets) are narrower
 function keepRow(list, group, cls = "keep") {
   LB.groups[group] = list;
@@ -955,7 +950,6 @@ function start() {
               `<div class="record"><h3>${x[0]}</h3><p>${x[1]}<span class="meta">${x[2] || ""}</span></p></div>`,
           )
           .join("")}</div>` +
-        seasonTicket(s) +
         `<h3 class="sec">Games</h3>` +
         ms.map(seasonCard).join("") +
         seasonCompare()
