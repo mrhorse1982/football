@@ -71,7 +71,8 @@ let PROGRAMMES = {};
 // data/season-tickets.json: Carl's own season tickets, oldest first (hand-kept, optional). Each card has the
 // season or seasons it was used for, an optional name, and its pictures (front and back).
 let SEASONTIX = [];
-// data/programme-checklist.json: the programmes ticked on Carl's tick list (written by scripts/update_checklist.py)
+// data/programme-checklist.json: the programmes ticked on Carl's tick list (written by scripts/update_checklist.py),
+// and the hand-kept "digital" games, whose club printed no programme
 let CHECKLIST = { owned: [] };
 const COLLECTION = {
   tickets: { title: "My tickets", one: "Ticket", icon: "🎟️", pics: () => TICKETS },
@@ -4253,20 +4254,22 @@ function start() {
   function checklistPage() {
     let owned = new Set(CHECKLIST.owned),
       have = (m) => owned.has(m.id),
+      digital = (m) => !have(m) && (CHECKLIST.digital || []).includes(m.id),
       kinds = {
         all: ["All games", seniorAsc],
-        missing: ["Missing", seniorAsc.filter((m) => !have(m))],
+        missing: ["Missing", seniorAsc.filter((m) => !have(m) && !digital(m))],
         have: ["Have", seniorAsc.filter(have)],
+        digital: ["Digital only", seniorAsc.filter(digital)],
       },
       list = kinds[checkShow][1],
       place = (m) => (m.neutral || m.stadium === "Wembley Stadium" ? "neutral" : m.home === "Coventry City" ? "home" : "away"),
       row = (m) =>
-        `<li class="${have(m) ? "have" : "miss"}"><a href="#${m.id}"><b>${E(m.opponent)}</b><span>${E(nice(m.iso))}, ${place(m)}, ${E(compLabel(m))}</span></a><em>${have(m) ? "✓ Have" : "Missing"}</em></li>`,
+        `<li class="${have(m) ? "have" : digital(m) ? "digi" : "miss"}"><a href="#${m.id}"><b>${E(m.opponent)}</b><span>${E(nice(m.iso))}, ${place(m)}, ${E(compLabel(m))}</span></a><em>${have(m) ? "✓ Have" : digital(m) ? "Digital only" : "Missing"}</em></li>`,
       total = [...group(seniorAsc, (m) => m.season)].reduce((o, [s, l]) => ((o[s] = l), o), {});
     tab("collection");
     $("collection").innerHTML =
       collectionNav("checklist") +
-      `<p class="chk-sum"><b>${owned.size}</b> programmes I have, <b>${kinds.missing[1].length}</b> missing, out of ${plural(seniorAsc.length, "Coventry game")}.${CHECKLIST.updated ? ` Updated ${E(nice(CHECKLIST.updated))}.` : ""}</p>` +
+      `<p class="chk-sum"><b>${owned.size}</b> programmes I have, <b>${kinds.missing[1].length}</b> missing${kinds.digital[1].length ? ` and <b>${kinds.digital[1].length}</b> digital only` : ""}, out of ${plural(seniorAsc.length, "Coventry game")}.${CHECKLIST.updated ? ` Updated ${E(nice(CHECKLIST.updated))}.` : ""}</p>` +
       `<div class="col-nav" role="group" aria-label="Which programmes to show">${Object.entries(kinds)
         .map(([v, [label, l]]) => `<button class="btn${v === checkShow ? " on" : ""}" data-chk="${v}" aria-pressed="${v === checkShow}">${label} (${l.length})</button>`)
         .join("")}</div>` +
@@ -4274,7 +4277,7 @@ function start() {
         ? [...group(list, (m) => m.season)]
             .map(([s, l]) => `<h3 class="sec">${E(s)} <small>${total[s].filter(have).length} of ${total[s].length}</small></h3><ul class="chk">${l.map(row).join("")}</ul>`)
             .join("")
-        : `<p>${checkShow === "missing" ? "None missing." : "None ticked yet."}</p>`);
+        : `<p>${checkShow === "missing" ? "None missing." : checkShow === "digital" ? "None digital only." : "None ticked yet."}</p>`);
     $("collection")
       .querySelectorAll("[data-chk]")
       .forEach(

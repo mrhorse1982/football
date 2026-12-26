@@ -1,6 +1,10 @@
 {
- "note": "Coventry first-team games whose programme Carl has ticked on the tick list (written by scripts/update_checklist.py). Every other Coventry game shows as missing.",
+ "note": "Coventry first-team games whose programme Carl has ticked on the tick list (written by scripts/update_checklist.py). Games in digital (hand-kept) had no printed programme; every other Coventry game shows as missing.",
  "updated": "2026-12-26",
+ "digital": [
+  "MATCH-000364",
+  "MATCH-000368"
+ ],
  "owned": [
   "MATCH-000001",
   "MATCH-000005",
