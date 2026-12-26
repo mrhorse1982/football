@@ -397,6 +397,40 @@ function start() {
   $("main").innerHTML =
     tabs.map((x) => `<section id="${x[0]}" class="${x[0] === "home" ? "" : "hide"}"></section>`).join("") +
     `<section id="player" class="hide"></section><section id="match" class="hide"></section><section id="ground" class="hide"></section><section id="comp" class="hide"></section>`;
+  // Phones (≤850px): the tabs move to a bar along the bottom, like the film site. Four tabs sit on
+  // the bar and "More" opens a panel listing every tab in groups; a new tab needs a line in MORE.
+  const BAR = [["home", "Home"], ["seasons", "Seasons"], ["grounds", "Grounds"], ["players", "Players"]];
+  const MORE = {
+    Matches: ["seasons", "other", "youth"],
+    "Teams & people": ["teams", "grounds", "players", "memoriam"],
+    "My football": ["year", "collection"],
+    "Facts & figures": ["records", "stats"],
+  };
+  document.body.insertAdjacentHTML(
+    "beforeend",
+    `<div class="scrim" id="scrim"></div><div class="moremenu" id="more">${Object.entries(MORE)
+      .map(
+        ([h, ids]) =>
+          `<section><h4>${E(h)}</h4>${ids.map((id) => `<button data-t="${id}"><i>${TAB_ICONS[id]}</i>${E(tabs.find((x) => x[0] === id)[1])}</button>`).join("")}</section>`,
+      )
+      .join(
+        "",
+      )}</div><nav class="tabbar" id="tabbar" aria-label="Main pages">${BAR.map(([id, name]) => `<button data-t="${id}"><i>${TAB_ICONS[id]}</i>${name}</button>`).join("")}<button id="moreBtn" aria-expanded="false" aria-controls="more"><i>☰</i>More</button></nav>`,
+  );
+  function openMore(on) {
+    document.documentElement.classList.toggle("more-open", on);
+    $("moreBtn").setAttribute("aria-expanded", on);
+  }
+  // Highlights a tab wherever the menu shows it: top bar, bottom bar and More panel
+  function markTab(x) {
+    document.querySelectorAll("#nav button, #tabbar button, #more button").forEach((b) => b.classList.toggle("on", b.dataset.t === x));
+    $("moreBtn").classList.toggle("on", !!TAB_ICONS[x] && !BAR.some((b) => b[0] === x));
+  }
+  $("moreBtn").onclick = () => openMore(!document.documentElement.classList.contains("more-open"));
+  $("scrim").onclick = () => openMore(false);
+  document.addEventListener("keydown", (e) => e.key === "Escape" && openMore(false));
+  $("tabbar").addEventListener("click", tabClick);
+  $("more").addEventListener("click", tabClick);
   // Back button lives in the sticky menu bar, so it is always on screen on every tab and page
   $("nav").insertAdjacentHTML(
     "afterbegin",
@@ -416,15 +450,18 @@ function start() {
   }
   function tab(x) {
     drawTab(x);
-    $("nav")
-      .querySelectorAll("button")
-      .forEach((b) => b.classList.toggle("on", b.dataset.t === x));
+    markTab(x);
     document.querySelectorAll("main>section").forEach((s) => s.classList.toggle("hide", s.id !== x));
   }
-  $("nav").onclick = (e) => {
+  function tabClick(e) {
     let b = e.target.closest("button[data-t]");
-    if (b) go({ v: b.dataset.t, s: curSub[b.dataset.t] });
-  };
+    if (!b) return;
+    openMore(false);
+    go({ v: b.dataset.t, s: curSub[b.dataset.t] });
+    // the bottom bar is in reach all the way down a page, so a tap on the open tab goes back to its top
+    if (b.closest("#tabbar, #more")) window.scrollTo(0, 0);
+  }
+  $("nav").onclick = tabClick;
   // Sub-tabs inside a tab (Records › Players, a season, ...) are history entries too.
   // attr = the button attribute, def = what the tab opens on, show = draws that sub-tab
   const SUB = {
@@ -530,6 +567,7 @@ function start() {
     if (s.v !== cur.v && !["match", "player", "ground", "comp"].includes(s.v)) window.scrollTo(0, 0);
   }
   window.addEventListener("popstate", (e) => {
+    openMore(false);
     let s = e.state || parseHash();
     if (!e.state) history.replaceState({ ...s, n: 0 }, "", location.href);
     render(s);
@@ -1554,7 +1592,7 @@ function start() {
         return `<a class="pm-row ${used ? r : "bench"}" href="#${x.id}"><span class="pm-date">${E(nice(m.iso))}${pcam(m)}<span class="sub">${E(m.competition || "")}</span></span><span class="pm-t mh">${E(m.home || x.team)}${crest(m.home || x.team)}</span><span class="pm-score">${m.home ? `${m.hs}–${m.as}` : "v"}</span><span class="pm-t">${crest(m.away || x.opp)}${E(m.away || x.opp)}</span><span class="pm-role">${gl ? `<span class="pm-goal">${"⚽".repeat(Math.min(gl, 4))}</span>` : ""}<span class="tag ${used ? "" : "gone"}">${E(x.role)}</span>${used && r ? `<span class="chip ${r}">${r}</span>` : ""}</span></a>`;
       };
     tab("player");
-    $("nav").querySelector('[data-t="players"]')?.classList.add("on");
+    markTab("players");
     $("player").innerHTML =
       `<div class="pp-hero${cov ? " cov" : ""}">${avatar(n, cov)}<div class="pp-id"><h2>${E(n)}</h2><div class="pp-teams">${tm.map(([t]) => `<span class="pp-team">${crest(t)}${E(t)}</span>`).join("")}</div><div class="sub">First seen ${E(nice(s.first))} · last seen ${E(nice(s.last))}${gone ? " · In Memoriam" : ""}</div></div></div>` +
       statCards([
@@ -3909,7 +3947,7 @@ function start() {
     );
     LB.groups["g:" + st] = gPics;
     tab("ground");
-    $("nav").querySelector('[data-t="grounds"]')?.classList.add("on");
+    markTab("grounds");
     let ph = GPHOTOS[st],
       photo = ph
         ? `<figure class="gp-photo"><img src="${EA(ph.src)}" alt="${EA(st.replace(/\s*\(.*?\)/g, ""))}" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>${ph.own ? "My photo" : `Photo: <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(ph.file)}" target="_blank" rel="noopener">${E(ph.author || "Wikimedia Commons")}</a>${ph.licence ? ` · ${ph.licence_url ? `<a href="${EA(ph.licence_url)}" target="_blank" rel="noopener">${E(ph.licence)}</a>` : E(ph.licence)}` : ""} · via Wikimedia Commons`}</figcaption></figure>`
@@ -4045,7 +4083,7 @@ function start() {
           : "",
       n = (x, w) => `${x} ${w}${x === 1 ? "" : "s"}`;
     tab("comp");
-    $("nav").querySelector('[data-t="stats"]')?.classList.add("on");
+    markTab("stats");
     let sameKey = $("comp").dataset.key === key;
     $("comp").dataset.key = key;
     $("comp").innerHTML =
