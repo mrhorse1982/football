@@ -388,30 +388,33 @@ function start() {
     ["memoriam", "In Memoriam"],
     ["add", "＋ Add Match"],
   ];
-  $("nav").innerHTML = tabs
-    .map(
-      (x, i) =>
-        `<button class="${i === 0 ? "on " : ""}${x[0] === "add" ? "add" : ""}" data-t="${x[0]}">${TAB_ICONS[x[0]] ? TAB_ICONS[x[0]] + " " : ""}${x[1]}</button>`,
-    )
-    .join("");
-  $("main").innerHTML =
-    tabs.map((x) => `<section id="${x[0]}" class="${x[0] === "home" ? "" : "hide"}"></section>`).join("") +
-    `<section id="player" class="hide"></section><section id="match" class="hide"></section><section id="ground" class="hide"></section><section id="comp" class="hide"></section>`;
-  // Phones (≤850px): the tabs move to a bar along the bottom, like the film site. Four tabs sit on
-  // the bar and "More" opens a panel listing every tab in groups; a new tab needs a line in MORE.
+  // The menu, like the film site's. GROUPS holds every tab but Overview and Add Match, so a new tab needs
+  // a line in it. Laptop: Overview, then a drop-down per group. Phones (≤850px): the four BAR tabs and
+  // "More" along the bottom; More opens a panel with the same groups.
   const BAR = [["home", "Home"], ["seasons", "Seasons"], ["grounds", "Grounds"], ["players", "Players"]];
-  const MORE = {
+  const GROUPS = {
     Matches: ["seasons", "other", "youth"],
     "Teams & people": ["teams", "grounds", "players", "memoriam"],
     "My football": ["year", "collection"],
     "Facts & figures": ["records", "stats"],
   };
+  const tabName = (id) => E(tabs.find((x) => x[0] === id)[1]);
+  const groupTabs = (ids) => ids.map((id) => `<button data-t="${id}"><i>${TAB_ICONS[id]}</i>${tabName(id)}</button>`).join("");
+  $("nav").innerHTML =
+    `<button class="on" data-t="home">${TAB_ICONS.home} ${tabName("home")}</button>` +
+    Object.entries(GROUPS)
+      .map(([h, ids]) => `<div class="dd"><button class="dd-b" aria-expanded="false">${E(h)}</button><div class="dd-list">${groupTabs(ids)}</div></div>`)
+      .join("") +
+    `<button class="add" data-t="add">${tabName("add")}</button>`;
+  $("main").innerHTML =
+    tabs.map((x) => `<section id="${x[0]}" class="${x[0] === "home" ? "" : "hide"}"></section>`).join("") +
+    `<section id="player" class="hide"></section><section id="match" class="hide"></section><section id="ground" class="hide"></section><section id="comp" class="hide"></section>`;
   document.body.insertAdjacentHTML(
     "beforeend",
-    `<div class="scrim" id="scrim"></div><div class="moremenu" id="more">${Object.entries(MORE)
+    `<div class="scrim" id="scrim"></div><div class="moremenu" id="more">${Object.entries(GROUPS)
       .map(
         ([h, ids]) =>
-          `<section><h4>${E(h)}</h4>${ids.map((id) => `<button data-t="${id}"><i>${TAB_ICONS[id]}</i>${E(tabs.find((x) => x[0] === id)[1])}</button>`).join("")}</section>`,
+          `<section><h4>${E(h)}</h4>${groupTabs(ids)}</section>`,
       )
       .join(
         "",
@@ -421,14 +424,30 @@ function start() {
     document.documentElement.classList.toggle("more-open", on);
     $("moreBtn").setAttribute("aria-expanded", on);
   }
+  // Opens one drop-down in the laptop menu and closes the rest; no argument closes them all
+  function openDrop(dd) {
+    $("nav")
+      .querySelectorAll(".dd")
+      .forEach((d) => {
+        d.classList.toggle("open", d === dd);
+        d.firstChild.setAttribute("aria-expanded", d === dd);
+      });
+  }
   // Highlights a tab wherever the menu shows it: top bar, bottom bar and More panel
   function markTab(x) {
     document.querySelectorAll("#nav button, #tabbar button, #more button").forEach((b) => b.classList.toggle("on", b.dataset.t === x));
+    $("nav")
+      .querySelectorAll(".dd")
+      .forEach((d) => d.firstChild.classList.toggle("on", !!d.querySelector(".on")));
     $("moreBtn").classList.toggle("on", !!TAB_ICONS[x] && !BAR.some((b) => b[0] === x));
   }
   $("moreBtn").onclick = () => openMore(!document.documentElement.classList.contains("more-open"));
   $("scrim").onclick = () => openMore(false);
-  document.addEventListener("keydown", (e) => e.key === "Escape" && openMore(false));
+  document.addEventListener("keydown", (e) => e.key === "Escape" && (openMore(false), openDrop()));
+  document.addEventListener("click", (e) => {
+    let dd = e.target.closest(".dd-b")?.parentNode;
+    openDrop(dd && !dd.classList.contains("open") ? dd : undefined);
+  });
   $("tabbar").addEventListener("click", tabClick);
   $("more").addEventListener("click", tabClick);
   // Back button lives in the sticky menu bar, so it is always on screen on every tab and page
@@ -568,6 +587,7 @@ function start() {
   }
   window.addEventListener("popstate", (e) => {
     openMore(false);
+    openDrop();
     let s = e.state || parseHash();
     if (!e.state) history.replaceState({ ...s, n: 0 }, "", location.href);
     render(s);
