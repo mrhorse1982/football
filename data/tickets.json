@@ -1,5 +1,5 @@
 {
- "note": "Photos of Carl's own match tickets: match id -> image. This site is public: names, supporter numbers, ticket numbers and barcodes must be painted over in the image itself before it is added. A game with more than one ticket has a list.",
+ "note": "Photos of Carl's own match tickets: match id -> image. This site is public: names, supporter numbers, ticket numbers and barcodes must be painted over in the image itself before it is added. A game with more than one ticket has a list. \"nonCoventry\": true puts a ticket in the Non-Coventry section of My Collection.",
  "matches": {
   "MATCH-000001": {
    "src": "assets/tickets/MATCH-000001.jpg?v=2",
@@ -559,7 +559,8 @@
    "src": "assets/tickets/MATCH-000212.jpg",
    "caption": "My ticket",
    "w": 1200,
-   "h": 1200
+   "h": 1200,
+   "nonCoventry": true
   },
   "MATCH-000213": {
    "src": "assets/tickets/MATCH-000213.jpg?v=5",
