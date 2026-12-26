@@ -1,11 +1,107 @@
 {
- "note": "Pictures of Carl's own match programmes: match id -> cover, cropped to the programme itself (hand-kept).",
+ "note": "Covers of match programmes Carl owns: match id -> picture supplied by Carl, cropped to the programme itself (hand-kept).",
  "matches": {
   "MATCH-000001": {
    "src": "assets/programmes/MATCH-000001.jpg",
    "caption": "My programme",
    "w": 700,
    "h": 1045
+  },
+  "MATCH-000005": {
+   "src": "assets/programmes/MATCH-000005.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1044
+  },
+  "MATCH-000006": {
+   "src": "assets/programmes/MATCH-000006.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1053
+  },
+  "MATCH-000007": {
+   "src": "assets/programmes/MATCH-000007.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1048
+  },
+  "MATCH-000008": {
+   "src": "assets/programmes/MATCH-000008.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1051
+  },
+  "MATCH-000009": {
+   "src": "assets/programmes/MATCH-000009.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1036
+  },
+  "MATCH-000010": {
+   "src": "assets/programmes/MATCH-000010.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1037
+  },
+  "MATCH-000011": {
+   "src": "assets/programmes/MATCH-000011.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1043
+  },
+  "MATCH-000012": {
+   "src": "assets/programmes/MATCH-000012.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1049
+  },
+  "MATCH-000013": {
+   "src": "assets/programmes/MATCH-000013.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1039
+  },
+  "MATCH-000014": {
+   "src": "assets/programmes/MATCH-000014.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1043
+  },
+  "MATCH-000015": {
+   "src": "assets/programmes/MATCH-000015.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1044
+  },
+  "MATCH-000017": {
+   "src": "assets/programmes/MATCH-000017.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1035
+  },
+  "MATCH-000018": {
+   "src": "assets/programmes/MATCH-000018.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1046
+  },
+  "MATCH-000019": {
+   "src": "assets/programmes/MATCH-000019.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1056
+  },
+  "MATCH-000020": {
+   "src": "assets/programmes/MATCH-000020.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1051
+  },
+  "MATCH-000021": {
+   "src": "assets/programmes/MATCH-000021.jpg",
+   "caption": "My programme",
+   "w": 700,
+   "h": 1040
   }
  }
 }
