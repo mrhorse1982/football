@@ -62,6 +62,8 @@ let SUBS = {};
 let GPHOTOS = {};
 // data/photos.json: Carl's own photos from each match (made by scripts/add_photos.py, optional)
 let MPHOTOS = {};
+// "videos" in data/photos.json: match id -> list of {src, poster, caption}, added by hand, files in assets/videos/
+let MVIDEOS = {};
 // data/tickets.json: photos of Carl's own match tickets, private details painted over (hand-kept, optional).
 // A game with more than one ticket has a list of them. A ticket for two games names the other in "also".
 let TICKETS = {};
@@ -3891,6 +3893,12 @@ function start() {
         ? ((LB.groups[m.id] = MPHOTOS[m.id]),
           `<h3 class="sec">📷 My photos (${MPHOTOS[m.id].length})</h3>${photoGrid(MPHOTOS[m.id], m.id)}`)
         : "") +
+      (MVIDEOS[m.id] || [])
+        .map(
+          (v) =>
+            `<h3 class="sec">🎥 My video</h3><figure style="margin:0;max-width:640px"><video controls playsinline preload="none" poster="${EA(v.poster)}" src="${EA(v.src)}" style="display:block;width:100%;aspect-ratio:16/9;border-radius:8px;background:#000"></video>${v.caption ? `<figcaption class="sub">${E(v.caption)}</figcaption>` : ""}</figure>`,
+        )
+        .join("") +
       keepsakes(m) +
       `<div class="mp-cols"><div><h3 class="sec">Match timeline</h3><div class="mp-tl">${
         evs
@@ -4533,6 +4541,7 @@ Promise.all([
     if (lf?.seasons) FINISHES = lf.seasons;
     if (geo?.grounds) GEO = geo.grounds;
     if (mp?.matches) MPHOTOS = mp.matches;
+    if (mp?.videos) MVIDEOS = mp.videos;
     if (so?.shootouts) SHOOTOUTS = so.shootouts;
     if (gp?.grounds) GPHOTOS = gp.grounds;
     DB = d;
