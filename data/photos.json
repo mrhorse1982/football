@@ -1,6 +1,68 @@
 {
  "note": "Carl's own match photos: match id -> list of {src, thumb, from}. Made by scripts/add_photos.py; add a \"caption\" by hand if wanted.",
  "matches": {
+  "MATCH-000376": [
+   {
+    "src": "assets/photos/MATCH-000376/01.jpg",
+    "thumb": "assets/photos/MATCH-000376/01-t.jpg",
+    "from": "IMG_3783.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/02.jpg",
+    "thumb": "assets/photos/MATCH-000376/02-t.jpg",
+    "from": "IMG_3784.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/03.jpg",
+    "thumb": "assets/photos/MATCH-000376/03-t.jpg",
+    "from": "IMG_3785.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/04.jpg",
+    "thumb": "assets/photos/MATCH-000376/04-t.jpg",
+    "from": "IMG_3786.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/05.jpg",
+    "thumb": "assets/photos/MATCH-000376/05-t.jpg",
+    "from": "IMG_3787.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/06.jpg",
+    "thumb": "assets/photos/MATCH-000376/06-t.jpg",
+    "from": "IMG_3788.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/07.jpg",
+    "thumb": "assets/photos/MATCH-000376/07-t.jpg",
+    "from": "IMG_3789.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/08.jpg",
+    "thumb": "assets/photos/MATCH-000376/08-t.jpg",
+    "from": "IMG_3790.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/09.jpg",
+    "thumb": "assets/photos/MATCH-000376/09-t.jpg",
+    "from": "IMG_3791.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/10.jpg",
+    "thumb": "assets/photos/MATCH-000376/10-t.jpg",
+    "from": "IMG_3792.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/11.jpg",
+    "thumb": "assets/photos/MATCH-000376/11-t.jpg",
+    "from": "IMG_3793.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000376/12.jpg",
+    "thumb": "assets/photos/MATCH-000376/12-t.jpg",
+    "from": "IMG_3796.jpeg"
+   }
+  ],
   "MATCH-000377": [
    {
     "src": "assets/photos/MATCH-000377/01.jpg",
