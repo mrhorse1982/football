@@ -1,6 +1,73 @@
 {
  "note": "Carl's own match photos: match id -> list of {src, thumb, from}. Made by scripts/add_photos.py; add a \"caption\" by hand if wanted.",
  "matches": {
+  "MATCH-000375": [
+   {
+    "src": "assets/photos/MATCH-000375/01.jpg",
+    "thumb": "assets/photos/MATCH-000375/01-t.jpg",
+    "from": "IMG_3739.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/02.jpg",
+    "thumb": "assets/photos/MATCH-000375/02-t.jpg",
+    "from": "IMG_3742.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/03.jpg",
+    "thumb": "assets/photos/MATCH-000375/03-t.jpg",
+    "from": "IMG_3745.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/04.jpg",
+    "thumb": "assets/photos/MATCH-000375/04-t.jpg",
+    "from": "IMG_3746.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/05.jpg",
+    "thumb": "assets/photos/MATCH-000375/05-t.jpg",
+    "from": "IMG_3747.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/06.jpg",
+    "thumb": "assets/photos/MATCH-000375/06-t.jpg",
+    "from": "IMG_3748.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/07.jpg",
+    "thumb": "assets/photos/MATCH-000375/07-t.jpg",
+    "from": "IMG_3749.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/08.jpg",
+    "thumb": "assets/photos/MATCH-000375/08-t.jpg",
+    "from": "IMG_3750.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/09.jpg",
+    "thumb": "assets/photos/MATCH-000375/09-t.jpg",
+    "from": "IMG_3751.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/10.jpg",
+    "thumb": "assets/photos/MATCH-000375/10-t.jpg",
+    "from": "IMG_3752.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/11.jpg",
+    "thumb": "assets/photos/MATCH-000375/11-t.jpg",
+    "from": "IMG_3753.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/12.jpg",
+    "thumb": "assets/photos/MATCH-000375/12-t.jpg",
+    "from": "IMG_3754.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000375/13.jpg",
+    "thumb": "assets/photos/MATCH-000375/13-t.jpg",
+    "from": "IMG_3755.jpeg"
+   }
+  ],
   "MATCH-000376": [
    {
     "src": "assets/photos/MATCH-000376/01.jpg",
