@@ -1,5 +1,5 @@
 {
- "note": "Covers of match programmes Carl owns: match id -> picture supplied by Carl, cropped to the programme itself (hand-kept).",
+ "note": "Covers of match programmes Carl owns: match id -> picture supplied by Carl, cropped to the programme itself (hand-kept). \"nonCoventry\": true puts a programme in the Non-Coventry section of My Collection.",
  "matches": {
   "MATCH-000001": {
    "src": "assets/programmes/MATCH-000001.jpg",
@@ -630,6 +630,13 @@
    "caption": "My programme",
    "w": 700,
    "h": 1002
+  },
+  "MATCH-000220": {
+   "src": "assets/programmes/MATCH-000220.jpg",
+   "caption": "My programme",
+   "w": 696,
+   "h": 1009,
+   "nonCoventry": true
   },
   "MATCH-000224": {
    "src": "assets/programmes/MATCH-000224.jpg",
