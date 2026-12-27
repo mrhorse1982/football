@@ -1,6 +1,38 @@
 {
  "note": "Carl's own match photos: match id -> list of {src, thumb, from}. Made by scripts/add_photos.py; add a \"caption\" by hand if wanted.",
  "matches": {
+  "MATCH-000392": [
+   {
+    "src": "assets/photos/MATCH-000392/01.jpg",
+    "thumb": "assets/photos/MATCH-000392/01-t.jpg",
+    "from": "IMG_5131.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000392/02.jpg",
+    "thumb": "assets/photos/MATCH-000392/02-t.jpg",
+    "from": "IMG_5133.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000392/03.jpg",
+    "thumb": "assets/photos/MATCH-000392/03-t.jpg",
+    "from": "IMG_5134.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000392/04.jpg",
+    "thumb": "assets/photos/MATCH-000392/04-t.jpg",
+    "from": "IMG_5135.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000392/05.jpg",
+    "thumb": "assets/photos/MATCH-000392/05-t.jpg",
+    "from": "IMG_5136.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000392/06.jpg",
+    "thumb": "assets/photos/MATCH-000392/06-t.jpg",
+    "from": "IMG_5137.jpeg"
+   }
+  ],
   "MATCH-000393": [
    {
     "src": "assets/photos/MATCH-000393/01.jpg",
