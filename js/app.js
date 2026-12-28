@@ -3653,8 +3653,7 @@ function start() {
   // In Memoriam: people Carl saw who have since died (register from the workbook's
   // Player Memorials sheet, birth dates and second sources in data/memorial-extra.json)
   function memoriam() {
-    let list = DB.memorial || [],
-      byId = new Map(DB.matches.map((m) => [m.id, m])),
+    let byId = new Map(DB.matches.map((m) => [m.id, m])),
       plainName = (n) =>
         String(n)
           .replace("†", "")
@@ -3663,30 +3662,81 @@ function start() {
           .trim()
           .toLowerCase(),
       players = new Map(DB.players.map((p) => [plainName(p.name), p.name])),
+      managers = new Map(Object.keys(MANAGERS).map((n) => [plainName(n), n])),
+      list = (DB.memorial || []).map((x) => ({
+        ...x,
+        m: byId.get(x.last),
+        kind: x.role === "Manager" || x.role === "Referee" ? x.role : "Player",
+      })),
+      // Names open the person's own page. Referees have none, so theirs opens the game.
+      name = (x) => {
+        let pn = players.get(plainName(x.name)),
+          mn = managers.get(plainName(x.name));
+        if (x.kind === "Manager" && mn) return `<span class="link" data-manager="${EA(mn)}">${E(x.name)}</span>`;
+        if (x.kind === "Player" && pn) return `<span class="link" data-player="${EA(pn)}">${E(x.name)}</span>`;
+        return x.m ? `<a class="link" href="#${x.m.id}">${E(x.name)}</a>` : E(x.name);
+      },
       what = (x) =>
-        x.role === "Manager"
-          ? `manager of ${E(x.team)}`
-          : x.role === "Referee"
-            ? "referee"
+        x.kind === "Manager"
+          ? `managing ${E(x.team)}`
+          : x.kind === "Referee"
+            ? "refereeing"
             : /unused|bench/i.test(x.role)
               ? `on the ${E(x.team)} bench (did not play)`
               : /used/i.test(x.role)
-                ? `came on for ${E(x.team)}`
-                : `played for ${E(x.team)}`;
+                ? `coming on for ${E(x.team)}`
+                : `playing for ${E(x.team)}`,
+      times = (n) => (n === 1 ? "Seen once" : n === 2 ? "Seen twice" : `Seen ${n} times`),
+      plaque = (x) =>
+        `<div class="mem" data-kind="${x.kind}">${x.kind === "Referee" ? '<span class="mem-ref" title="Referee">⚖</span>' : crest(x.team, "mem-crest")}` +
+        `<h3>${name(x)}</h3><p class="mem-years">${x.born ? E(x.born.slice(-4)) + " – " : ""}${E(x.died.slice(-4))}</p>` +
+        `<p class="mem-small">${x.age != null ? `Aged ${x.ageApprox ? "about " : ""}${x.age} · ` : ""}${x.kind}</p>` +
+        `<p class="mem-small mem-about">${E(x.about.replace(/^(Manager|Player|Referee) — /, "").replace(/ \(born \d{4}\)$/, "").replace(/; /g, " · "))}</p>` +
+        (x.m
+          ? `<a class="mem-last" href="#${x.m.id}"><span>Last seen ${what(x)}</span><b>${E(line(x.m))}</b><span>${E(nice(x.m.iso))} · ${E(compLabel(x.m))}</span></a>`
+          : '<p class="mem-small">Not found in the match data</p>') +
+        `<p class="mem-small">${times(x.games)}</p>` +
+        `<details class="mem-more"><summary>Dates and sources</summary><p>${x.born ? `Born ${E(x.born)}<br>` : ""}Died ${E(x.died)}</p>${x.notes.length ? `<p>${x.notes.map(E).join("<br>")}</p>` : ""}<p>${x.sources.map((s) => (s[1] ? `<a href="${EA(s[1])}" target="_blank" rel="noopener">${E(s[0])}</a>` : E(s[0]))).join("<br>")}</p></details></div>`,
+      count = (k) => list.filter((x) => x.kind === k).length,
+      kinds = [["Player", "Players"], ["Manager", "Managers"], ["Referee", "Referees"]].filter(([k]) => count(k));
     return (
-      `<h2>In Memoriam</h2><p class="meta">Players, managers and officials I have seen who have since died. Deaths are taken from the verified register in the workbook and checked against a second source. Ages are at the date of death.</p><div class="memorial">` +
-      list
-        .map((x) => {
-          let m = byId.get(x.last),
-            pn = players.get(plainName(x.name));
-          return `<div class="mem"><h3>${pn ? `<span class="link" data-player="${EA(pn)}">${E(x.name)}</span>` : E(x.name)} †</h3><p class="mem-dates">${x.born ? E(x.born) + " – " : ""}${E(x.died)}${x.age != null ? ` · aged ${x.ageApprox ? "about " : ""}${x.age}` : ""}</p><p class="meta">${E(x.about)}</p><p>${m ? `Last seen ${what(x)}<br>${mlink(m)}<br><span class="meta">${E(m.date)} · ${E(compLabel(m))} · ${x.games} game${x.games === 1 ? "" : "s"} seen</span>` : "Not found in the match data"}</p>${x.notes.length ? `<p class="mem-note">${x.notes.map(E).join("<br>")}</p>` : ""}<p class="meta">Sources: ${x.sources.map((s) => (s[1] ? `<a href="${EA(s[1])}" target="_blank" rel="noopener">${E(s[0])}</a>` : E(s[0]))).join(" · ")}</p></div>`;
-        })
-        .join("") +
-      "</div>"
+      `<div class="mem-hero"><svg viewBox="0 0 40 70" width="46" height="80" aria-hidden="true"><defs><radialGradient id="memGlow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".75"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs><circle cx="20" cy="18" r="20" fill="url(#memGlow)"/><path d="M20 5c6 8 7 12 7 15a7 7 0 0 1-14 0c0-3 1-7 7-15z" fill="#ffc94d"/><path d="M20 14c3 4 3 6 3 8a3 3 0 0 1-6 0c0-2 0-4 3-8z" fill="#fff6d8"/><rect x="12" y="30" width="16" height="36" rx="2" fill="#f3ead6"/><path d="M20 26v5" stroke="#333" stroke-width="1.5"/></svg><div><h2>In Memoriam</h2><p>Remembering the ${list.length} players, managers and officials I saw who are no longer with us.</p>${nextAnniversary(list)}</div></div>` +
+      `<div class="mem-filter"><button type="button" class="on" aria-pressed="true" data-mem="">All ${list.length}</button>${kinds.map(([k, t]) => `<button type="button" aria-pressed="false" data-mem="${k}">${t} ${count(k)}</button>`).join("")}</div>` +
+      `<div class="memorial">${list.map(plaque).join("")}</div>` +
+      `<p class="meta">Dates are checked against a second source. Ages are at the date of death.</p>`
     );
   }
+  // The next date (today included) on which someone in the register died
+  function nextAnniversary(list) {
+    let now = new Date(),
+      today = new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+      soon = list
+        .map((x) => {
+          let [y, mo, d] = x.diedIso.split("-").map(Number),
+            on = new Date(today.getFullYear(), mo - 1, d);
+          if (on < today) on = new Date(today.getFullYear() + 1, mo - 1, d);
+          return { x, on, n: on.getFullYear() - y };
+        })
+        .filter((a) => a.n > 0)
+        .sort((a, b) => a.on - b.on)[0];
+    if (!soon) return "";
+    let { x, on, n } = soon,
+      th = n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th",
+      day = on.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    return `<p class="mem-next">${+on === +today ? `Remembered today: <b>${E(x.name)}</b>, ${n}${th} anniversary` : `Next anniversary: <b>${E(x.name)}</b>, ${n}${th} anniversary on ${day}`}</p>`;
+  }
   onFirstOpen("memoriam", () => {
-    $("memoriam").innerHTML = memoriam();
+    let box = $("memoriam");
+    box.innerHTML = memoriam();
+    box.querySelectorAll("[data-mem]").forEach((b) => {
+      b.onclick = () => {
+        box.querySelectorAll("[data-mem]").forEach((o) => {
+          o.classList.toggle("on", o === b);
+          o.setAttribute("aria-pressed", o === b);
+        });
+        box.querySelectorAll(".mem").forEach((c) => (c.hidden = !!b.dataset.mem && c.dataset.kind !== b.dataset.mem));
+      };
+    });
   });
   let next = Math.max(...DB.matches.map((m) => +m.id.slice(-6))) + 1;
   $("add").innerHTML =
