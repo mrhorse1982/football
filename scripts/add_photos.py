@@ -46,7 +46,8 @@ def add_files(db, mid, files):
     done = {p.get("from") for p in photos}
     out = ROOT / "assets" / "photos" / mid
     out.mkdir(parents=True, exist_ok=True)
-    n = len(photos)
+    # Carry on from the highest number used, so a removed photo's gap never overwrites another.
+    n = max((int(Path(p["src"].split("?")[0]).stem) for p in photos), default=0)
     added = []
     for f in files:
         if f.name in done:
