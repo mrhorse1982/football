@@ -152,6 +152,12 @@ def text(v):
     return "" if v is None else str(v).strip()
 
 
+def manager(v):
+    """A manager's name, or "" where the workbook says it isn't confirmed."""
+    s = text(v)
+    return "" if s.lower() == "not confirmed" else s
+
+
 def yes(v):
     return text(v).lower() in ("yes", "y", "true")
 
@@ -259,6 +265,19 @@ def build_matches(wb, previous):
             "minutes": 90 if text(r["Role"]) == "Starter" else 0, "formation": "", "kind": "opp",
         })
 
+    # Managers: Coventry's and the opposition's are on separate sheets, youth and other games hold both
+    managers = defaultdict(dict)
+    cov_side = {mid: ("home" if text(v["Home Team"]) == COV else "away") for mid, v in ha.items()}
+    for r in sheet_rows(wb, "Selection History"):
+        mid = text(r["Match ID"])
+        managers[mid][cov_side.get(mid)] = manager(r.get("Coventry Manager"))
+    for r in sheet_rows(wb, "Opposition Selections"):
+        mid = text(r["Match ID"])
+        managers[mid]["away" if cov_side.get(mid) == "home" else "home"] = manager(r.get("Opposition Manager"))
+    for r in sheet_rows(wb, "Youth & Other Selections"):
+        mid = text(r["Match ID"])
+        managers[mid].update(home=manager(r.get("Home Manager")), away=manager(r.get("Away Manager")))
+
     matches = []
     for r in visit:
         mid = text(r["Match ID"])
@@ -282,6 +301,7 @@ def build_matches(wb, previous):
             "wdl": res[:1].upper() if cov and res else "",
             "cov": cov,
             "referee": text(r.get("Referee")),
+            "hm": managers[mid].get("home", ""), "am": managers[mid].get("away", ""),
             "kickoff": fmt_time(r.get("Kick-off Time")),
             "hc": text(r.get("Home Country")), "ac": text(r.get("Away Country")),
             "shootout": text(r.get("Shootout result")),
