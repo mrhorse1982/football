@@ -1,6 +1,122 @@
 {
  "note": "Carl's own match photos: match id -> list of {src, thumb, from}. Made by scripts/add_photos.py; add a \"caption\" by hand if wanted.",
  "matches": {
+  "MATCH-000372": [
+   {
+    "src": "assets/photos/MATCH-000372/01.jpg",
+    "thumb": "assets/photos/MATCH-000372/01-t.jpg",
+    "from": "IMG_2164.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000372/02.jpg",
+    "thumb": "assets/photos/MATCH-000372/02-t.jpg",
+    "from": "IMG_2165.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000372/03.jpg",
+    "thumb": "assets/photos/MATCH-000372/03-t.jpg",
+    "from": "IMG_3372.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000372/04.jpg",
+    "thumb": "assets/photos/MATCH-000372/04-t.jpg",
+    "from": "IMG_3373.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000372/05.jpg",
+    "thumb": "assets/photos/MATCH-000372/05-t.jpg",
+    "from": "IMG_3374.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000372/06.jpg",
+    "thumb": "assets/photos/MATCH-000372/06-t.jpg",
+    "from": "IMG_3375.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000372/07.jpg",
+    "thumb": "assets/photos/MATCH-000372/07-t.jpg",
+    "from": "IMG_3376.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000372/08.jpg",
+    "thumb": "assets/photos/MATCH-000372/08-t.jpg",
+    "from": "IMG_3377.jpeg"
+   }
+  ],
+  "MATCH-000373": [
+   {
+    "src": "assets/photos/MATCH-000373/01.jpg",
+    "thumb": "assets/photos/MATCH-000373/01-t.jpg",
+    "from": "IMG_3651.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000373/02.jpg",
+    "thumb": "assets/photos/MATCH-000373/02-t.jpg",
+    "from": "IMG_3652.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000373/03.jpg",
+    "thumb": "assets/photos/MATCH-000373/03-t.jpg",
+    "from": "IMG_3653.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000373/04.jpg",
+    "thumb": "assets/photos/MATCH-000373/04-t.jpg",
+    "from": "IMG_3656.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000373/05.jpg",
+    "thumb": "assets/photos/MATCH-000373/05-t.jpg",
+    "from": "IMG_3658.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000373/06.jpg",
+    "thumb": "assets/photos/MATCH-000373/06-t.jpg",
+    "from": "IMG_3659.jpeg"
+   }
+  ],
+  "MATCH-000374": [
+   {
+    "src": "assets/photos/MATCH-000374/01.jpg",
+    "thumb": "assets/photos/MATCH-000374/01-t.jpg",
+    "from": "IMG_3688.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000374/02.jpg",
+    "thumb": "assets/photos/MATCH-000374/02-t.jpg",
+    "from": "IMG_3689.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000374/03.jpg",
+    "thumb": "assets/photos/MATCH-000374/03-t.jpg",
+    "from": "IMG_3690.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000374/04.jpg",
+    "thumb": "assets/photos/MATCH-000374/04-t.jpg",
+    "from": "IMG_3691.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000374/05.jpg",
+    "thumb": "assets/photos/MATCH-000374/05-t.jpg",
+    "from": "IMG_3692.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000374/06.jpg",
+    "thumb": "assets/photos/MATCH-000374/06-t.jpg",
+    "from": "IMG_3693.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000374/07.jpg",
+    "thumb": "assets/photos/MATCH-000374/07-t.jpg",
+    "from": "IMG_3694.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000374/08.jpg",
+    "thumb": "assets/photos/MATCH-000374/08-t.jpg",
+    "from": "IMG_3695.jpeg"
+   }
+  ],
   "MATCH-000375": [
    {
     "src": "assets/photos/MATCH-000375/01.jpg",
