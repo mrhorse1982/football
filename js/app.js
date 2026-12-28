@@ -2592,6 +2592,64 @@ function start() {
       `</div>`
     );
   }
+  // ---- Records > Scorelines: a square for every score, filled in once it has been seen. "cov" is Coventry's
+  // first-team games with Coventry's goals first; "all" is every game, home goals first. The grid grows by
+  // itself when a side scores more than ever before.
+  let slMode = "cov",
+    slPick = "";
+  function scoreGrid() {
+    let cov = slMode === "cov",
+      games = cov ? seniorAsc : chrono,
+      key = (m) => (cov ? `${+m.cg}-${+m.og}` : `${+m.hs}-${+m.as}`),
+      seen = group(games, key),
+      size = Math.max(...chrono.flatMap((m) => [+m.hs, +m.as])) + 1,
+      nums = [...Array(size).keys()],
+      show = (k) => k.replace("-", "–"),
+      kind = (a, b) => (!cov ? "A" : a > b ? "W" : a < b ? "L" : "D"),
+      step = (n) => (n >= 20 ? 4 : n >= 10 ? 3 : n >= 3 ? 2 : 1),
+      byCount = [...seen].sort((a, b) => b[1].length - a[1].length),
+      once = byCount.filter(([, ms]) => ms.length === 1).length,
+      // the score that was new to me most recently
+      [newKey, newMs] = [...seen].sort((a, b) => byDate(b[1][0], a[1][0]))[0],
+      missing = nums
+        .flatMap((a) => nums.map((b) => [a, b]))
+        .filter(([a, b]) => !seen.has(`${a}-${b}`))
+        .sort((x, y) => x[0] + x[1] - y[0] - y[1] || y[0] - x[0]),
+      few = missing.length ? missing[0][0] + missing[0][1] : 0,
+      picked = seen.get(slPick),
+      row = (m) =>
+        `<a class="pm-row ${m.cov ? m.wdl : ""}" href="#${m.id}"><span class="pm-date">${E(nice(m.iso))}${pcam(m)}<span class="sub">${E(compLabel(m))}</span></span><span class="pm-t mh">${E(m.home)}${crest(m.home)}</span><span class="pm-score">${m.hs}–${m.as}</span><span class="pm-t">${crest(m.away)}${E(m.away)}</span><span class="pm-role"><span class="sub">${E(m.stadium)}</span>${m.cov ? `<span class="chip ${m.wdl}">${m.wdl}</span>` : ""}</span></a>`,
+      cell = (a, b) => {
+        let k = `${a}-${b}`,
+          n = seen.get(k)?.length || 0;
+        return n
+          ? `<button class="sl-c ${kind(a, b)}${step(n)}" data-sl="${k}" aria-pressed="${slPick === k}" aria-label="${a}–${b}, seen ${n === 1 ? "once" : n + " times"}" title="${a}–${b}: ${plural(n, "game")}"><b>${a}–${b}</b><span>${n}</span></button>`
+          : `<span class="sl-c none" title="${a}–${b}: never seen"><b>${a}–${b}</b></span>`;
+      },
+      keys = cov
+        ? [["W", "Coventry won"], ["D", "Drawn"], ["L", "Coventry lost"]]
+        : [["A", "Seen"]];
+    return (
+      `<div class="tabs"><button data-slmode="cov" class="${cov ? "on" : ""}" aria-pressed="${cov}">Coventry games</button><button data-slmode="all" class="${cov ? "" : "on"}" aria-pressed="${!cov}">Every game I've seen</button></div>` +
+      statCards([
+        [`${seen.size} of ${size * size}`, "Scores seen", "✅", `up to ${size - 1}–${size - 1}, from ${plural(games.length, "game")}`],
+        [show(byCount[0][0]), "Seen most", "🔁", `${byCount[0][1].length} times`],
+        [once, "Seen only once", "💎", "the rare ones"],
+        [show(newKey), "Newest score", "🆕", `first seen: ${mlink(newMs[0])}, ${E(nice(newMs[0].iso))}`],
+      ]) +
+      `<p class="meta">${cov ? "Coventry's goals come first, home or away. First-team games, friendlies included." : "The home side's goals come first. Youth games and games without Coventry are included."} Extra time counts, penalty shootouts don't.</p>` +
+      `<div class="sl-wrap"><div class="sl-top">${cov ? "Opponent's goals" : "Away goals"} →</div><div class="sl-side">${cov ? "Coventry's goals" : "Home goals"} →</div><div class="sl-grid" style="grid-template-columns:20px repeat(${size},minmax(0,1fr))"><i></i>${nums.map((b) => `<i>${b}</i>`).join("")}${nums.map((a) => `<i>${a}</i>${nums.map((b) => cell(a, b)).join("")}`).join("")}</div></div>` +
+      `<div class="sl-key">${keys.map(([c, l]) => `<span>${[1, 2, 3, 4].map((x) => `<i class="${c}${x}"></i>`).join("")}${l}</span>`).join("")}<span><i class="none"></i>Never seen</span><span>Darker means more games: 1–2, 3–9, 10–19, 20 or more</span></div>` +
+      `<div id="slGames">${
+        picked
+          ? `<h3 class="sec">${show(slPick)}: ${plural(picked.length, "game")}</h3><div class="pm-list">${[...picked].reverse().map(row).join("")}</div>`
+          : `<p class="sl-tip">Choose any coloured score to see its games.</p>`
+      }</div>` +
+      (missing.length
+        ? `<h3 class="sec">Still waiting for</h3><p>The lowest-scoring ${missing.filter(([a, b]) => a + b === few).length === 1 ? "game" : "games"} I've never seen: <b>${missing.filter(([a, b]) => a + b === few).map(([a, b]) => `${a}–${b}`).join(", ")}</b>. After that: ${missing.filter(([a, b]) => a + b > few).slice(0, 8).map(([a, b]) => `${a}–${b}`).join(", ")}.</p>`
+        : "")
+    );
+  }
   // ---- Records > Teams: podium leaderboards
   function badge(team) {
     return crest(team, "tb");
@@ -2832,6 +2890,7 @@ function start() {
     else if (v === "managers") $("recordBody").innerHTML = managerRecords();
     else if (v === "referees") $("recordBody").innerHTML = refereeRecords();
     else if (v === "competitions") $("recordBody").innerHTML = compRecords();
+    else if (v === "scorelines") $("recordBody").innerHTML = scoreGrid();
     else $("recordBody").innerHTML = moreRecords(v);
     if (v === "headline") $("recordBody").innerHTML += headlineExtra();
     onTab($("records"), "data-r", v);
@@ -3538,10 +3597,18 @@ function start() {
   $("records").onclick = (e) => {
     let b = e.target.closest("[data-r]");
     if (b) go({ v: "records", s: b.dataset.r });
+    let c = e.target.closest("[data-slmode], [data-sl]");
+    if (!c) return;
+    if (c.dataset.slmode) ((slMode = c.dataset.slmode), (slPick = ""));
+    else slPick = slPick === c.dataset.sl ? "" : c.dataset.sl;
+    let at = c.dataset.slmode ? `[data-slmode="${slMode}"]` : `[data-sl="${c.dataset.sl}"]`;
+    $("recordBody").innerHTML = scoreGrid();
+    $("recordBody").querySelector(at)?.focus({ preventScroll: true });
+    if (slPick) $("slGames").scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
   onFirstOpen("records", () => {
     $("records").innerHTML =
-      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="managers">Managers</button><button data-r="referees">Referees</button><button data-r="teams">Teams</button><button data-r="competitions">Competitions</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
+      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="managers">Managers</button><button data-r="referees">Referees</button><button data-r="teams">Teams</button><button data-r="competitions">Competitions</button><button data-r="scorelines">Scorelines</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
     records();
   });
   // ---- Charts and decoration for the Records and Statistics tabs
