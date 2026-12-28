@@ -93,7 +93,7 @@
     ]
   },
   "Uriah Rennie": {
-    "born": "1959-12-08",
+    "born": "1959-10-23",
     "source2": [
       "The FA: Uriah Rennie statement",
       "https://www.thefa.com/news/2025/jun/09/uriah-rennie-fa-statement-20250906"
@@ -135,5 +135,21 @@
       "https://www.afrik-foot.com/senegal-deces-de-joseph-koto-mane-pleure-son-ancien-selectionneur"
     ],
     "note": "Only 1 January 1960 is published as his birth date, which may be a placeholder, so his age is approximate."
+  },
+  "Doug Loft": {
+    "born": "1986-12-25",
+    "note": "Gillingham said the death was over the weekend of 10–11 October 2026. 11 October is the date Wikipedia gives.",
+    "source2": [
+      "Kent Online: former Gillingham captain Doug Loft dies aged 39",
+      "https://www.kentonline.co.uk/medway/sport/doug-loft-news-latest-346152/"
+    ]
+  },
+  "David McDermott": {
+    "born": "1988-02-06",
+    "note": "The clubs did not give an exact date of death. 2 September 2026 is the date on Wikidata.",
+    "source2": [
+      "Wikidata: David McDermott",
+      "https://www.wikidata.org/wiki/Q5237319"
+    ]
   }
 }
