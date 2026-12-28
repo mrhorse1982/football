@@ -45,6 +45,11 @@ Every referee name opens a page with the games they took charge of. Names come f
 cards from the match events. If the workbook spells one referee two ways, add the name to `REFEREE_RENAMES` in
 `scripts/build_data.py`. Mark Haywood and Mark Heywood are two different people.
 
+## Competition records
+
+Records > Competitions is worked out from the matches, so there is nothing to update by hand. The Coventry boards count
+first-team games only; the "All games I've seen" boards count every game.
+
 ## In Memoriam tab
 
 The list of people comes from the workbook's **Player Memorials** sheet, which gives the date of death and the first source. Dates of birth and a second source are kept by hand in `data/memorial-extra.json`, because the workbook doesn't hold them. When someone is added to Player Memorials, add a matching entry to that file. The build script then works out their age and the last game you saw them in, whether they played, managed or refereed it.
