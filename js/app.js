@@ -434,13 +434,13 @@ function start() {
   function card(m) {
     return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
   }
-  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", game400: "🎯", teams: "🛡️", grounds: "🏟️", players: "👕", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
+  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", milestones: "🎯", teams: "🛡️", grounds: "🏟️", players: "👕", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
   const tabs = [
     ["home", "Overview"],
     ["seasons", "Seasons"],
     ["year", "My Years"],
     ["collection", "My Collection"],
-    ["game400", "My 400th Game"],
+    ["milestones", "Milestone Games"],
     ["teams", "Teams"],
     ["grounds", "Teams & Grounds"],
     ["players", "All Players"],
@@ -458,7 +458,7 @@ function start() {
   const GROUPS = {
     Matches: ["seasons", "other", "youth"],
     "Teams & people": ["teams", "grounds", "players", "memoriam"],
-    "My football": ["year", "collection", "game400"],
+    "My football": ["year", "collection", "milestones"],
     "Facts & figures": ["records", "stats"],
   };
   const tabName = (id) => E(tabs.find((x) => x[0] === id)[1]);
@@ -5081,10 +5081,9 @@ function start() {
     let b = e.target.closest("[data-year]");
     if (b) go({ v: "year", s: b.dataset.year });
   };
-  // ---- My 400th Game tab: a countdown until the 400th game is in the match list, then that game itself,
-  // above a look back at the first game and every 50th since. Counts every game attended (chrono), so it
-  // fills itself in: nothing here is typed by hand.
-  const BIG_GAME = 400;
+  // ---- Milestone Games tab: a countdown to the next 50th game (400th, 450th, ...), above a look back at the
+  // first game and every 50th since. For the first ten games after a milestone, that game gets a banner too.
+  // Counts every game attended (chrono), so it carries on by itself: nothing here is typed by hand.
   function gameNo(n) {
     return n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
   }
@@ -5134,51 +5133,53 @@ function start() {
   }
   function bigGameView() {
     let n = chrono.length,
-      m = chrono[BIG_GAME - 1],
-      upto = Math.min(n, BIG_GAME),
-      seen = chrono.slice(0, upto),
-      left = BIG_GAME - n,
-      // a few days' grace, so a game played but not added yet still counts towards the 400
+      done = Math.floor(n / 50) * 50,
+      goal = done + 50,
+      left = goal - n,
+      m = done && n - done < 10 ? chrono[done - 1] : null,
+      // a few days' grace, so a game played but not added yet still counts towards the next milestone
       since = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10),
       from = [since, chrono.at(-1).iso].sort().at(-1),
-      road = m ? [] : fixturesFrom(from).slice(0, left),
+      road = fixturesFrom(from).slice(0, Math.min(left, 6)),
       last = road.length === left ? road.at(-1) : null,
-      stops = [1, ...Array.from({ length: BIG_GAME / 50 }, (_, i) => (i + 1) * 50)].filter((k) => k <= n),
-      hero = m
-        ? `<div class="pp-hero cov bg-hero"><div class="bg-big">400</div><div class="pp-id"><h2>My 400th game</h2><div class="bg-line">${mlink(m)}</div><div class="sub">${E(nice(m.iso))} · ${gLink(m.stadium)}</div><div class="sub">${howLong(chrono[0].iso, m.iso)} after my first game</div></div></div>`
-        : `<div class="pp-hero cov bg-hero"><div class="bg-big">${n}</div><div class="pp-id"><h2>${plural(left, "game")} to go to my 400th</h2>${last ? `<div class="bg-line">If I go to every game below, it will be ${E(last.home || "a game")} v ${E(last.away || "opponent to be confirmed")}</div><div class="sub">${E(nice(last.date))}${last.ko ? " · " + E(last.ko) : ""} · ${E(last.competition || "")}</div>` : ""}<div class="pg-bar"><div style="width:${(100 * n) / BIG_GAME}%"></div></div></div></div>`;
-    $("game400").innerHTML =
-      `<h2>My 400th Game</h2>` +
-      hero +
+      stops = [1, ...Array.from({ length: done / 50 }, (_, i) => (i + 1) * 50)],
+      now = n > stops.at(-1),
+      cov = chrono.filter((x) => x.category === "Coventry City game").length;
+    $("milestones").innerHTML =
+      `<h2>Milestone Games</h2>` +
+      (m
+        ? `<div class="pp-hero cov bg-hero"><div class="bg-big">${done}</div><div class="pp-id"><h2>My ${gameNo(done)} game</h2><div class="bg-line">${mlink(m)}</div><div class="sub">${E(nice(m.iso))} · ${gLink(m.stadium)}</div><div class="sub">${howLong(chrono[0].iso, m.iso)} after my first game</div></div></div>`
+        : "") +
+      `<div class="pp-hero cov bg-hero"><div class="bg-big">${n}</div><div class="pp-id"><h2>${plural(left, "game")} to go to my ${gameNo(goal)}</h2>${last ? `<div class="bg-line">If I go to every game below, it will be ${E(last.home || "a game")} v ${E(last.away || "opponent to be confirmed")}</div><div class="sub">${E(nice(last.date))}${last.ko ? " · " + E(last.ko) : ""} · ${E(last.competition || "")}</div>` : ""}<div class="pg-bar"><div style="width:${2 * (n - done)}%"></div></div></div></div>` +
       (road.length
-        ? `<h3 class="sec">The road to 400</h3><div class="bg-road">${road
+        ? `<h3 class="sec">The road to ${goal}</h3><div class="bg-road">${road
             .map(
               (f, i) =>
-                `<div class="bg-next${n + i + 1 === BIG_GAME ? " goal" : ""}"><b class="bg-rn">${n + i + 1}</b><span class="bg-rc">${crest(f.home)}${crest(f.away)}</span><b>${E(f.home || "To be confirmed")} v ${E(f.away || "to be confirmed")}</b><span class="sub">${E(nice(f.date))}${f.ko ? " · " + E(f.ko) : ""}<br>${E(f.competition || "")}</span></div>`,
+                `<div class="bg-next${n + i + 1 === goal ? " goal" : ""}"><b class="bg-rn">${n + i + 1}</b><span class="bg-rc">${crest(f.home)}${crest(f.away)}</span><b>${E(f.home || "To be confirmed")} v ${E(f.away || "to be confirmed")}</b><span class="sub">${E(nice(f.date))}${f.ko ? " · " + E(f.ko) : ""}<br>${E(f.competition || "")}</span></div>`,
             )
-            .join("")}</div><p class="sub">Missing one, or adding another game, moves the 400th along.</p>`
+            .join("")}</div><p class="sub">Missing one, or adding another game, changes these numbers.</p>`
         : "") +
-      `<h3 class="sec">${m ? "My 400 games" : `My ${n} games so far`}</h3>` +
+      `<h3 class="sec">My ${n} games so far</h3>` +
       statCards([
-        [seen.reduce((a, x) => a + +x.hs + +x.as, 0).toLocaleString(), "Goals seen", "⚽", "by both teams, shootouts not counted"],
-        [new Set(seen.map((x) => x.stadium)).size, "Grounds", "🏟️", plural(new Set(seen.flatMap((x) => [x.home, x.away])).size, "team")],
-        [new Set(seen.map(country)).size, "Countries", "🌍", "where I've watched a game"],
-        [seen.filter((x) => x.category === "Coventry City game").length, "Coventry games", "🩵", "first team, friendlies included"],
-        [seen.length - seen.filter((x) => x.category === "Coventry City game").length, "Other games", "👀", "youth games included"],
+        [chrono.reduce((a, x) => a + +x.hs + +x.as, 0).toLocaleString(), "Goals seen", "⚽", "by both teams, shootouts not counted"],
+        [new Set(chrono.map((x) => x.stadium)).size, "Grounds", "🏟️", plural(new Set(chrono.flatMap((x) => [x.home, x.away])).size, "team")],
+        [new Set(chrono.map(country)).size, "Countries", "🌍", "where I've watched a game"],
+        [cov, "Coventry games", "🩵", "first team, friendlies included"],
+        [n - cov, "Other games", "👀", "youth games included"],
       ]) +
       `<h3 class="sec">Every 50th game</h3><p class="sub">All games count here, not just Coventry's. Click a score to open the match page, or a picture to enlarge it.</p><div class="bg-tl">${stops
         .map((k, i) => (i ? bigChapter(stops[i - 1], k) : "") + bigStop(k, chrono[k - 1]))
-        .join("")}${n < BIG_GAME && n > stops.at(-1) ? bigChapter(stops.at(-1), n) : ""}${m ? "" : `<article class="bg-stop todo"><div class="bg-no"><b>400th</b><span>game</span></div><div class="bg-body"><b>Still to come</b><div class="sub">The result, scorers, photos, ticket and programme will appear here.</div></div></article>`}</div>` +
+        .join("")}${now ? bigChapter(stops.at(-1), n) : ""}<article class="bg-stop todo"><div class="bg-no"><b>${gameNo(goal)}</b><span>game</span></div><div class="bg-body"><b>Still to come</b><div class="sub">The result, scorers, photos, ticket and programme will appear here.</div></div></article></div>` +
       chart(
         "How long each 50 took",
-        stops.slice(1).concat(n < BIG_GAME && n > stops.at(-1) ? [n] : []).map((k, i) => {
+        stops.slice(1).concat(now ? [n] : []).map((k, i) => {
           let a = chrono[stops[i] - 1].iso,
             b = chrono[k - 1].iso;
           return { label: `${stops[i] === 1 ? 1 : stops[i] + 1}–${k}`, parts: [["B", Math.round((Date.parse(b) - Date.parse(a)) / 864e5)]], value: howLong(a, b) + (k % 50 ? " so far" : "") };
         }),
       );
   }
-  onFirstOpen("game400", bigGameView);
+  onFirstOpen("milestones", bigGameView);
   // Overview: a way in to the newest year
   {
     let y = YEARS[0],
