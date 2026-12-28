@@ -337,6 +337,8 @@ def build_matches(wb, previous):
             m["groundClub"] = owner
             if m["id"] in NEUTRAL_MATCHES or m["home"] != owner:
                 m["neutral"] = True
+        if m["id"] in HOME_ELSEWHERE:
+            m["groundClub"] = HOME_ELSEWHERE[m["id"]]
     return matches
 
 
@@ -476,8 +478,12 @@ NEUTRAL_GROUNDS = {"Wembley Stadium": "England"}
 # the club whose ground it is), e.g. county cup finals. Carl confirmed each one.
 NEUTRAL_MATCHES = {
     "MATCH-000146": "England",  # England v Scotland, Euro 2020 finals: a tournament game, not an England home game
-    "MATCH-000181": "Burton Albion",  # Coventry v Bristol City, League Cup 2022: moved to the Pirelli Stadium
     "MATCH-000394": "Wellingborough Town",  # Welford Vics Res v Weldon Utd 'A', 2006 cup final
+}
+# Coventry home games played at another club's ground (match id -> the club whose
+# ground it is). These count as home games everywhere. Carl confirmed each one.
+HOME_ELSEWHERE = {
+    "MATCH-000181": "Burton Albion",  # Coventry v Bristol City, League Cup 2022: moved to the Pirelli Stadium
 }
 
 
