@@ -1,6 +1,98 @@
 {
  "note": "Carl's own match photos: match id -> list of {src, thumb, from}. Made by scripts/add_photos.py; add a \"caption\" by hand if wanted.",
  "matches": {
+  "MATCH-000101": [
+   {
+    "src": "assets/photos/MATCH-000101/01.webp",
+    "thumb": "assets/photos/MATCH-000101/01-t.webp",
+    "from": "p5190038.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/02.webp",
+    "thumb": "assets/photos/MATCH-000101/02-t.webp",
+    "from": "p5190039.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/03.webp",
+    "thumb": "assets/photos/MATCH-000101/03-t.webp",
+    "from": "p5190040.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/04.webp",
+    "thumb": "assets/photos/MATCH-000101/04-t.webp",
+    "from": "p5190041.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/05.webp",
+    "thumb": "assets/photos/MATCH-000101/05-t.webp",
+    "from": "p5190042.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/06.webp",
+    "thumb": "assets/photos/MATCH-000101/06-t.webp",
+    "from": "p5190043.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/07.webp",
+    "thumb": "assets/photos/MATCH-000101/07-t.webp",
+    "from": "p5190044.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/08.webp",
+    "thumb": "assets/photos/MATCH-000101/08-t.webp",
+    "from": "img_3117.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/09.webp",
+    "thumb": "assets/photos/MATCH-000101/09-t.webp",
+    "from": "img_3118.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/10.webp",
+    "thumb": "assets/photos/MATCH-000101/10-t.webp",
+    "from": "img_3119.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/11.webp",
+    "thumb": "assets/photos/MATCH-000101/11-t.webp",
+    "from": "img_3120.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/12.webp",
+    "thumb": "assets/photos/MATCH-000101/12-t.webp",
+    "from": "img_3121.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/13.webp",
+    "thumb": "assets/photos/MATCH-000101/13-t.webp",
+    "from": "img_3122.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/14.webp",
+    "thumb": "assets/photos/MATCH-000101/14-t.webp",
+    "from": "img_3123.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/15.webp",
+    "thumb": "assets/photos/MATCH-000101/15-t.webp",
+    "from": "img_3124.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/16.webp",
+    "thumb": "assets/photos/MATCH-000101/16-t.webp",
+    "from": "img_3125.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/17.webp",
+    "thumb": "assets/photos/MATCH-000101/17-t.webp",
+    "from": "p5190047.jpeg"
+   },
+   {
+    "src": "assets/photos/MATCH-000101/18.webp",
+    "thumb": "assets/photos/MATCH-000101/18-t.webp",
+    "from": "img_3127.jpeg"
+   }
+  ],
   "MATCH-000256": [
    {
     "src": "assets/photos/MATCH-000256/01.webp",
