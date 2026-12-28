@@ -434,12 +434,13 @@ function start() {
   function card(m) {
     return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
   }
-  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", teams: "🛡️", grounds: "🏟️", players: "👕", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
+  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", game400: "🎯", teams: "🛡️", grounds: "🏟️", players: "👕", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
   const tabs = [
     ["home", "Overview"],
     ["seasons", "Seasons"],
     ["year", "My Years"],
     ["collection", "My Collection"],
+    ["game400", "My 400th Game"],
     ["teams", "Teams"],
     ["grounds", "Teams & Grounds"],
     ["players", "All Players"],
@@ -457,7 +458,7 @@ function start() {
   const GROUPS = {
     Matches: ["seasons", "other", "youth"],
     "Teams & people": ["teams", "grounds", "players", "memoriam"],
-    "My football": ["year", "collection"],
+    "My football": ["year", "collection", "game400"],
     "Facts & figures": ["records", "stats"],
   };
   const tabName = (id) => E(tabs.find((x) => x[0] === id)[1]);
@@ -711,18 +712,21 @@ function start() {
         .join("")
     );
   }
+  // Games in data/fixtures.json from a date on that aren't in the match list yet, in date order
+  function fixturesFrom(date) {
+    let logged = new Set(DB.matches.map((m) => m.iso + "|" + m.home + "|" + m.away));
+    return [
+      ...(FIXTURES.coventry || []).map((f) => ({ ...f, kind: "cov" })),
+      ...(FIXTURES.extra || []).map((f) => ({ ...f, kind: "extra" })),
+    ]
+      .filter((f) => f.date >= date && !logged.has(f.date + "|" + f.home + "|" + f.away))
+      .sort((a, b) => (a.date + (a.ko || "")).localeCompare(b.date + (b.ko || "")));
+  }
   function nextMatches(n = 5) {
     let today = new Date().toISOString().slice(0, 10),
-      logged = new Set(DB.matches.map((m) => m.iso + "|" + m.home + "|" + m.away)),
       home = "Coventry Building Society Arena",
       ground = (club) => DB.grounds.find((g) => g.club === club),
-      list = [
-        ...(FIXTURES.coventry || []).map((f) => ({ ...f, kind: "cov" })),
-        ...(FIXTURES.extra || []).map((f) => ({ ...f, kind: "extra" })),
-      ]
-        .filter((f) => f.date >= today && !logged.has(f.date + "|" + f.home + "|" + f.away))
-        .sort((a, b) => (a.date + (a.ko || "")).localeCompare(b.date + (b.ko || "")))
-        .slice(0, n);
+      list = fixturesFrom(today).slice(0, n);
     if (!list.length) return "";
     let rows = list.map((f) => {
       let d = new Date(f.date + "T12:00:00"),
@@ -5077,6 +5081,104 @@ function start() {
     let b = e.target.closest("[data-year]");
     if (b) go({ v: "year", s: b.dataset.year });
   };
+  // ---- My 400th Game tab: a countdown until the 400th game is in the match list, then that game itself,
+  // above a look back at the first game and every 50th since. Counts every game attended (chrono), so it
+  // fills itself in: nothing here is typed by hand.
+  const BIG_GAME = 400;
+  function gameNo(n) {
+    return n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  }
+  // "17 years 2 months", "10 months" or "24 days" between two dates
+  function howLong(a, b) {
+    let [y1, m1, d1] = a.split("-").map(Number),
+      [y2, m2, d2] = b.split("-").map(Number),
+      mon = (y2 - y1) * 12 + m2 - m1 - (d2 < d1 ? 1 : 0);
+    if (!mon) return plural(Math.round((Date.parse(b) - Date.parse(a)) / 864e5), "day");
+    return [Math.floor(mon / 12) && plural(Math.floor(mon / 12), "year"), mon % 12 && plural(mon % 12, "month")].filter(Boolean).join(" ");
+  }
+  // My ticket and programme for a game; league home games without a ticket show that season's season ticket
+  function bigKeeps(m) {
+    let t = [TICKETS[m.id] || []].flat(),
+      league = /^(Premier League|Championship|League One|League Two)$/.test(compName(m));
+    if (!t.length && m.category === "Coventry City game" && league && place(m) === "home") {
+      let card = SEASONTIX.find((c) => c.seasons.includes(m.season));
+      if (card) t = card.pictures.slice(0, 1);
+    }
+    return [...t, ...[PROGRAMMES[m.id] || []].flat()];
+  }
+  // One milestone game: result, scorers, then my own pictures (a ground photo only if I have none)
+  function bigStop(n, m) {
+    let photos = MPHOTOS[m.id] || [],
+      keeps = bigKeeps(m),
+      ph = GPHOTOS[m.stadium],
+      group = "big:" + m.id;
+    LB.groups[group] = photos.map((p) => ({ ...p, label: `${nice(m.iso)} · ${line(m)}`, match: m.id }));
+    return `<article class="bg-stop ${m.cov ? m.wdl : ""}"><div class="bg-no"><b>${n === 1 ? "1st" : gameNo(n)}</b><span>game</span></div><div class="bg-body"><div class="sub">${E(nice(m.iso))} · ${compLink(m)}${m.round ? " · " + E(m.round) : ""}</div><a class="bg-score" href="#${m.id}"><span>${crest(m.home)}${E(m.home)}</span><b>${m.hs}–${m.as}</b><span>${crest(m.away)}${E(m.away)}</span></a>${m.shootout ? `<div class="bg-pens">${E(m.shootout)}</div>` : ""}${scorersLine(m).replace("<span>&nbsp;</span>", "")}${
+      keeps.length ? keepRow(keeps, "bigkeep:" + m.id) + (/season-/.test(keeps[0].src) ? `<div class="sub bg-cap">${E(keeps[0].caption.replace(/, front$/, ""))}${keeps.length > 1 ? " and programme" : ""}</div>` : "") : ""
+    }${photos.length ? photoGrid(LB.groups[group].slice(0, 6).map((p) => ({ ...p, label: "" })), group) + (photos.length > 6 ? `<a class="bg-more" href="#${m.id}">See all ${photos.length} photos on the match page</a>` : "") : ""}${
+      !keeps.length && !photos.length && ph
+        ? `<figure class="bg-ground"><img src="${EA(ph.src)}" alt="${EA(m.stadium)}" loading="lazy"><figcaption class="sub">${E(m.stadium)} · ${ph.own ? "My photo" : `Photo: ${E(ph.author || "Wikimedia Commons")}${ph.licence ? " · " + E(ph.licence) : ""}`}</figcaption></figure>`
+        : ""
+    }</div></article>`;
+  }
+  // What happened between two milestones: from = the milestone before, to = the last game counted
+  function bigChapter(from, to) {
+    let ms = chrono.slice(from === 1 ? 0 : from, to),
+      cov = ms.filter((m) => m.category === "Coventry City game"),
+      t = tally(cov),
+      before = new Set(chrono.slice(0, from === 1 ? 0 : from).map((m) => m.stadium)),
+      fresh = new Set(ms.map((m) => m.stadium).filter((x) => !before.has(x))).size,
+      win = best(cov, covMargin, (m) => m.wdl === "W"),
+      others = ms.length - cov.length;
+    return `<div class="bg-chap"><b>Games ${from === 1 ? 1 : from + 1} to ${to}</b><span>⏱️ ${howLong(chrono[from - 1].iso, chrono[to - 1].iso)}</span><span>📊 Coventry W${t.w} D${t.d} L${t.l}</span>${others ? `<span>⚽ ${plural(others, "other game")}</span>` : ""}<span>🏟️ ${plural(fresh, "new ground")}</span>${win ? `<span>⭐ Best win: ${mlink(win)}</span>` : ""}</div>`;
+  }
+  function bigGameView() {
+    let n = chrono.length,
+      m = chrono[BIG_GAME - 1],
+      upto = Math.min(n, BIG_GAME),
+      seen = chrono.slice(0, upto),
+      left = BIG_GAME - n,
+      // a few days' grace, so a game played but not added yet still counts towards the 400
+      since = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10),
+      from = [since, chrono.at(-1).iso].sort().at(-1),
+      road = m ? [] : fixturesFrom(from).slice(0, left),
+      last = road.length === left ? road.at(-1) : null,
+      stops = [1, ...Array.from({ length: BIG_GAME / 50 }, (_, i) => (i + 1) * 50)].filter((k) => k <= n),
+      hero = m
+        ? `<div class="pp-hero cov bg-hero"><div class="bg-big">400</div><div class="pp-id"><h2>My 400th game</h2><div class="bg-line">${mlink(m)}</div><div class="sub">${E(nice(m.iso))} · ${gLink(m.stadium)}</div><div class="sub">${howLong(chrono[0].iso, m.iso)} after my first game</div></div></div>`
+        : `<div class="pp-hero cov bg-hero"><div class="bg-big">${n}</div><div class="pp-id"><h2>${plural(left, "game")} to go to my 400th</h2>${last ? `<div class="bg-line">If I go to every game below, it will be ${E(last.home || "a game")} v ${E(last.away || "opponent to be confirmed")}</div><div class="sub">${E(nice(last.date))}${last.ko ? " · " + E(last.ko) : ""} · ${E(last.competition || "")}</div>` : ""}<div class="pg-bar"><div style="width:${(100 * n) / BIG_GAME}%"></div></div></div></div>`;
+    $("game400").innerHTML =
+      `<h2>My 400th Game</h2>` +
+      hero +
+      (road.length
+        ? `<h3 class="sec">The road to 400</h3><div class="bg-road">${road
+            .map(
+              (f, i) =>
+                `<div class="bg-next${n + i + 1 === BIG_GAME ? " goal" : ""}"><b class="bg-rn">${n + i + 1}</b><span class="bg-rc">${crest(f.home)}${crest(f.away)}</span><b>${E(f.home || "To be confirmed")} v ${E(f.away || "to be confirmed")}</b><span class="sub">${E(nice(f.date))}${f.ko ? " · " + E(f.ko) : ""}<br>${E(f.competition || "")}</span></div>`,
+            )
+            .join("")}</div><p class="sub">Missing one, or adding another game, moves the 400th along.</p>`
+        : "") +
+      `<h3 class="sec">${m ? "My 400 games" : `My ${n} games so far`}</h3>` +
+      statCards([
+        [seen.reduce((a, x) => a + +x.hs + +x.as, 0).toLocaleString(), "Goals seen", "⚽", "by both teams, shootouts not counted"],
+        [new Set(seen.map((x) => x.stadium)).size, "Grounds", "🏟️", plural(new Set(seen.flatMap((x) => [x.home, x.away])).size, "team")],
+        [new Set(seen.map(country)).size, "Countries", "🌍", "where I've watched a game"],
+        [seen.filter((x) => x.category === "Coventry City game").length, "Coventry games", "🩵", "first team, friendlies included"],
+        [seen.length - seen.filter((x) => x.category === "Coventry City game").length, "Other games", "👀", "youth games included"],
+      ]) +
+      `<h3 class="sec">Every 50th game</h3><p class="sub">All games count here, not just Coventry's. Click a score to open the match page, or a picture to enlarge it.</p><div class="bg-tl">${stops
+        .map((k, i) => (i ? bigChapter(stops[i - 1], k) : "") + bigStop(k, chrono[k - 1]))
+        .join("")}${n < BIG_GAME && n > stops.at(-1) ? bigChapter(stops.at(-1), n) : ""}${m ? "" : `<article class="bg-stop todo"><div class="bg-no"><b>400th</b><span>game</span></div><div class="bg-body"><b>Still to come</b><div class="sub">The result, scorers, photos, ticket and programme will appear here.</div></div></article>`}</div>` +
+      chart(
+        "How long each 50 took",
+        stops.slice(1).concat(n < BIG_GAME && n > stops.at(-1) ? [n] : []).map((k, i) => {
+          let a = chrono[stops[i] - 1].iso,
+            b = chrono[k - 1].iso;
+          return { label: `${stops[i] === 1 ? 1 : stops[i] + 1}–${k}`, parts: [["B", Math.round((Date.parse(b) - Date.parse(a)) / 864e5)]], value: howLong(a, b) + (k % 50 ? " so far" : "") };
+        }),
+      );
+  }
+  onFirstOpen("game400", bigGameView);
   // Overview: a way in to the newest year
   {
     let y = YEARS[0],
