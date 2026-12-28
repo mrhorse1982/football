@@ -4259,6 +4259,10 @@ function start() {
   }
   // Every Coventry first-team game by season, each marked as have or missing
   let checkShow = "all";
+  // Was this Coventry game at home, away or on neutral ground?
+  function place(m) {
+    return m.neutral || m.stadium === "Wembley Stadium" ? "neutral" : m.home === "Coventry City" ? "home" : "away";
+  }
   function checklistPage() {
     let owned = new Set(CHECKLIST.owned),
       have = (m) => owned.has(m.id),
@@ -4272,7 +4276,6 @@ function start() {
         none: ["No official programme", seniorAsc.filter(none)],
       },
       list = kinds[checkShow][1],
-      place = (m) => (m.neutral || m.stadium === "Wembley Stadium" ? "neutral" : m.home === "Coventry City" ? "home" : "away"),
       row = (m) =>
         `<li class="${have(m) ? "have" : digital(m) || none(m) ? "digi" : "miss"}"><a href="#${m.id}"><b>${E(m.opponent)}</b><span>${E(nice(m.iso))}, ${place(m)}, ${E(compLabel(m))}</span></a><em>${have(m) ? "✓ Have" : digital(m) ? "Digital only" : none(m) ? "No official programme" : "Missing"}</em></li>`,
       total = [...group(seniorAsc, (m) => m.season)].reduce((o, [s, l]) => ((o[s] = l), o), {});
@@ -4316,7 +4319,7 @@ function start() {
           .join(""),
       photos = (m) => (
         (LB.groups["col:" + m.id] = pics[m.id].map((p) => ({ ...p, match: m.id }))),
-        `<div class="col-game"><a href="#${m.id}"><b>${E(who(m))}, ${E(nice(m.iso))}</b></a>${photoGrid(LB.groups["col:" + m.id], "col:" + m.id)}</div>`
+        `<div class="col-game"><a href="#${m.id}"><b>${E(who(m))}${m.cov ? ` (${place(m)})` : ""}, ${E(nice(m.iso))}</b></a>${photoGrid(LB.groups["col:" + m.id], "col:" + m.id)}</div>`
       ),
       grid = (list) => (k === "photos" ? list.map(photos).join("") : `<div class="col-grid ${k}">${list.map(tile).join("")}</div>`),
       pictures = (list) => list.reduce((n, m) => n + collectionPics(k, m).length, 0),
