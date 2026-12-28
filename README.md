@@ -32,6 +32,13 @@ The script prints the number of matches and the latest one, so you can check it 
 - Own goals are shown on the match card but not counted in a player's goal total.
 - To preview locally, run `python -m http.server` in this folder and open http://localhost:8000. Opening `index.html` directly from disk will not load the data.
 
+## Managers
+
+Both managers show above each line-up and open a page with every game seen under them. They come from the workbook's
+Selection History, Opposition Selections and Youth & Other Selections sheets; joint managers are written "A / B".
+A manager who was also seen as a player is linked to their player page by name. If the two are different people,
+add the name to `NOT_THE_PLAYER` in `js/app.js`.
+
 ## In Memoriam tab
 
 The list of people comes from the workbook's **Player Memorials** sheet, which gives the date of death and the first source. Dates of birth and a second source are kept by hand in `data/memorial-extra.json`, because the workbook doesn't hold them. When someone is added to Player Memorials, add a matching entry to that file. The build script then works out their age and the last game you saw them in, whether they played, managed or refereed it.
