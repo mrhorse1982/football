@@ -1995,13 +1995,13 @@ function start() {
   function plink(name) {
     return `<span class="link" data-player="${EA(name)}">${E(name)}</span>`;
   }
-  function board(title, icon, rows, unit) {
+  function board(title, icon, rows, unit, link = plink) {
     rows = rows.filter((r) => r.v > 0 && !/not (yet )?identified|^unknown/i.test(r.name)).slice(0, 10);
     if (!rows.length) return "";
     let pod = [rows[1], rows[0], rows[2]]
       .map((r, i) =>
         r
-          ? `<div class="pod p${[2, 1, 3][i]}">${avatar(r.name, r.cov)}<div class="pos">${[2, 1, 3][i]}</div><div class="pname">${plink(r.name)}</div><div class="pval">${r.label ?? r.v}</div><div class="sub">${r.sub || unit}</div></div>`
+          ? `<div class="pod p${[2, 1, 3][i]}">${avatar(r.name, r.cov)}<div class="pos">${[2, 1, 3][i]}</div><div class="pname">${link(r.name)}</div><div class="pval">${r.label ?? r.v}</div><div class="sub">${r.sub || unit}</div></div>`
           : "<div></div>",
       )
       .join("");
@@ -2011,7 +2011,7 @@ function start() {
             .slice(3)
             .map(
               (r, i) =>
-                `<li><span class="rk">${i + 4}</span>${avatar(r.name, r.cov)}<span>${plink(r.name)}${r.sub ? ` <span class="sub">${E(r.sub)}</span>` : ""}</span><b>${r.label ?? r.v}</b></li>`,
+                `<li><span class="rk">${i + 4}</span>${avatar(r.name, r.cov)}<span>${link(r.name)}${r.sub ? ` <span class="sub">${E(r.sub)}</span>` : ""}</span><b>${r.label ?? r.v}</b></li>`,
             )
             .join("")}</ol>`
         : ""
@@ -2154,6 +2154,164 @@ function start() {
             )
             .join("")}</div>`
         : "<p>None yet.</p>")
+    );
+  }
+  // One line per manager for Records and Statistics. As for players, every Coventry side counts as Coventry,
+  // and joint managers each get the game.
+  function managerRows() {
+    let sum = (gs) => {
+      let t = { g: gs.length, w: 0, d: 0, l: 0, gf: 0, ga: 0, run: 0, gs },
+        run = 0;
+      gs.forEach((x) => {
+        t[x.r.toLowerCase()]++;
+        t.gf += x.f;
+        t.ga += x.a;
+        run = x.r === "L" ? 0 : run + 1;
+        t.run = Math.max(t.run, run);
+      });
+      t.pct = t.g ? t.w / t.g : 0;
+      return t;
+    };
+    return Object.entries(MANAGERS).map(([name, gs]) => ({
+      name,
+      all: sum(gs),
+      cov: sum(gs.filter((x) => isCov(x.team))),
+      vs: sum(gs.filter((x) => isCov(x.opp) && !isCov(x.team))),
+      teams: [...new Set(gs.map((x) => x.team))],
+      first: gs[0].m,
+      last: gs.at(-1).m,
+    }));
+  }
+  function managerRecords() {
+    let rows = managerRows(),
+      wdl = (t) => `W${t.w} D${t.d} L${t.l}`,
+      top = (key, f = () => true, tie = (r) => r.all.g) =>
+        rows.filter(f).sort((a, b) => key(b) - key(a) || tie(b) - tie(a) || a.name.localeCompare(b.name)),
+      R = (r, v, extra = {}) => ({ name: r.name, cov: r.cov.g > 0, v, ...extra }),
+      mb = (title, icon, list, unit) => board(title, icon, list, unit, mgLink),
+      // the clubs they managed against Coventry
+      clubs = (r) => [...new Set(r.vs.gs.map((x) => x.team))].join(", "),
+      span = (r) => (Date.parse(r.last.iso) - Date.parse(r.first.iso)) / 864e5 / 365.25,
+      extreme = (sign) =>
+        rows
+          .map((r) => ({
+            r,
+            x: r.cov.gs
+              .filter((x) => sign * (x.f - x.a) > 0)
+              .sort((a, b) => sign * (b.f - b.a - (a.f - a.a)) || (sign > 0 ? b.f - a.f : b.a - a.a))[0],
+          }))
+          .filter((o) => o.x)
+          .sort(
+            (a, b) =>
+              sign * (b.x.f - b.x.a - (a.x.f - a.x.a)) ||
+              (sign > 0 ? b.x.f - a.x.f : b.x.a - a.x.a) ||
+              a.r.name.localeCompare(b.r.name),
+          )
+          .map(({ r, x }) => R(r, Math.abs(x.f - x.a), { label: `${x.f}–${x.a}`, sub: `v ${x.opp}, ${x.m.date}` })),
+      both = rows.filter((r) => r.cov.g && r.vs.g).sort((a, b) => b.all.g - a.all.g);
+    return (
+      `<p class="meta">Every Coventry side (first team, U21 and others) counts as Coventry. Results are the score after normal or extra time, so a game settled on penalties is a draw. Joint managers each get the game. Runs count only the games I saw. Click any name for the manager's page.</p>` +
+      `<h3>In charge of Coventry</h3><div class="lb-grid">` +
+      mb("Most Coventry games in charge", "👔", top((r) => r.cov.g).map((r) => R(r, r.cov.g, { sub: wdl(r.cov) })), "games") +
+      mb(
+        "Best win rate with Coventry (5+ games)",
+        "🏆",
+        top((r) => r.cov.pct, (r) => r.cov.g >= 5).map((r) => R(r, r.cov.pct, { label: pct(r.cov.w, r.cov.g), sub: wdl(r.cov) })),
+        "",
+      ) +
+      mb(
+        "Longest unbeaten run with Coventry",
+        "🔥",
+        top((r) => r.cov.run).map((r) => R(r, r.cov.run, { sub: wdl(r.cov) })),
+        "games",
+      ) +
+      mb(
+        "Goals a game with Coventry (5+ games)",
+        "⚽",
+        top((r) => r.cov.gf / r.cov.g, (r) => r.cov.g >= 5).map((r) =>
+          R(r, r.cov.gf / r.cov.g, { label: (r.cov.gf / r.cov.g).toFixed(2), sub: `${r.cov.gf} in ${r.cov.g} games` }),
+        ),
+        "",
+      ) +
+      mb("Biggest win with Coventry", "💪", extreme(1), "") +
+      mb("Heaviest defeat with Coventry", "😩", extreme(-1), "") +
+      `</div><h3>Against Coventry</h3><div class="lb-grid">` +
+      mb("Most games against Coventry", "⚔️", top((r) => r.vs.g).map((r) => R(r, r.vs.g, { sub: clubs(r) })), "games") +
+      mb("Most wins against Coventry", "❌", top((r) => r.vs.w, () => true, (r) => -r.vs.g).map((r) => R(r, r.vs.w, { sub: `from ${r.vs.g} · ${clubs(r)}` })), "wins") +
+      mb(
+        "Beaten most often by Coventry",
+        "✅",
+        top((r) => r.vs.l, () => true, (r) => -r.vs.g).map((r) => R(r, r.vs.l, { sub: `from ${r.vs.g} · ${clubs(r)}` })),
+        "defeats",
+      ) +
+      mb(
+        "Longest unbeaten run against Coventry",
+        "🛡️",
+        top((r) => r.vs.run, () => true, (r) => r.vs.w).map((r) => R(r, r.vs.run, { sub: wdl(r.vs) })),
+        "games",
+      ) +
+      `</div><h3>Seen most</h3><div class="lb-grid">` +
+      mb("Most watched overall", "👀", top((r) => r.all.g).map((r) => R(r, r.all.g, { sub: r.teams.length > 1 ? `${r.teams.length} teams` : r.teams[0] })), "games") +
+      mb("Most different teams", "🧳", top((r) => r.teams.length, (r) => r.teams.length > 1).map((r) => R(r, r.teams.length, { sub: r.teams.join(", ") })), "teams") +
+      mb(
+        "Longest span watching a manager",
+        "📅",
+        top(span, (r) => r.all.g > 1).map((r) => R(r, span(r), { label: `${span(r).toFixed(1)} yrs`, sub: `${r.first.iso.slice(0, 4)}–${r.last.iso.slice(0, 4)}` })),
+        "",
+      ) +
+      `</div>` +
+      (both.length
+        ? `<h3>Managed Coventry and faced them</h3><div class="records">${both
+            .map(
+              (r) =>
+                `<div class="record"><h3>${mgLink(r.name)}</h3><p>${wdl(r.cov)}<span class="meta">with Coventry, ${r.cov.g} game${r.cov.g === 1 ? "" : "s"}<br>${wdl(r.vs)} against them with ${E(clubs(r))}</span></p></div>`,
+            )
+            .join("")}</div>`
+        : "")
+    );
+  }
+  function statManagers() {
+    let rows = managerRows(),
+      covs = rows.filter((r) => r.cov.g).sort((a, b) => b.cov.g - a.cov.g || a.name.localeCompare(b.name)),
+      faced = rows.filter((r) => r.vs.g).sort((a, b) => b.vs.g - a.vs.g || b.vs.w - a.vs.w || a.name.localeCompare(b.name)),
+      once = rows.filter((r) => r.all.g === 1).length,
+      many = rows.filter((r) => r.teams.length > 1).length,
+      also = rows.filter((r) => samePerson(r.name)).length,
+      newBy = {};
+    rows.forEach((r) => (newBy[r.first.season] = (newBy[r.first.season] || 0) + 1));
+    return (
+      statCards([
+        [rows.length, "Managers seen", "👔", `${once} of them only once`],
+        [covs.length, "Coventry managers", "🏠", "any Coventry side, caretakers included"],
+        [faced.length, "Faced Coventry", "⚔️", "in the other dugout"],
+        [many, "With more than one team", "🧳", "seen at different clubs"],
+        [also, "Seen as a player too", "👕", "player pages are linked"],
+      ]) +
+      `<div class="chart-grid">${chart(
+        "Coventry record by manager",
+        covs.map((r) => ({ ...wdlRow(r.name, r.cov), html: mgLink(r.name) })),
+        { legend: wdlLegend() },
+      )}${chart(
+        "Most faced managers (their results v Coventry)",
+        faced.slice(0, 15).map((r) => ({ ...wdlRow(r.name, r.vs), html: mgLink(r.name) })),
+        { legend: wdlLegend() },
+      )}</div>` +
+      `<div class="chart-grid">${chart(
+        "New managers seen each season",
+        Object.entries(newBy)
+          .sort((a, b) => b[0].localeCompare(a[0]))
+          .map(([se, n]) => ({ label: se, parts: [["W", n]], value: n })),
+      )}</div>` +
+      `<h3>Every manager</h3>${searchBox("Search managers or teams")}` +
+      T(
+        ["Manager", "Teams", "Games", "W", "D", "L", "GF", "GA", "Win %", "v Cov", "First seen", "Last seen"],
+        rows
+          .sort((a, b) => b.all.g - a.all.g || a.name.localeCompare(b.name))
+          .map(
+            (r) =>
+              `<tr><td>${mgLink(r.name)}</td><td class="sub">${r.teams.map(E).join(", ")}</td><td>${r.all.g}</td><td>${r.all.w}</td><td>${r.all.d}</td><td>${r.all.l}</td><td>${r.all.gf}</td><td>${r.all.ga}</td><td>${pct(r.all.w, r.all.g)}</td><td>${r.vs.g || ""}</td><td class="sub">${r.first.iso}</td><td class="sub">${r.last.iso}</td></tr>`,
+          ),
+      )
     );
   }
   // ---- Records > Teams: podium leaderboards
@@ -2393,6 +2551,7 @@ function start() {
           .join("") +
         "</div>";
     else if (v === "players") $("recordBody").innerHTML = playerRecords();
+    else if (v === "managers") $("recordBody").innerHTML = managerRecords();
     else $("recordBody").innerHTML = moreRecords(v);
     if (v === "headline") $("recordBody").innerHTML += headlineExtra();
     onTab($("records"), "data-r", v);
@@ -3102,7 +3261,7 @@ function start() {
   };
   onFirstOpen("records", () => {
     $("records").innerHTML =
-      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="teams">Teams</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
+      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="managers">Managers</button><button data-r="teams">Teams</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
     records();
   });
   // ---- Charts and decoration for the Records and Statistics tabs
@@ -3624,6 +3783,7 @@ function start() {
           seasonRows.map((r) => teamRow({ ...r, t: r.s })),
         );
     else if (v === "players") $("statBody").innerHTML = statPlayers();
+    else if (v === "managers") $("statBody").innerHTML = statManagers();
     else if (v === "teams") $("statBody").innerHTML = statTeams();
     else if (v === "grounds") $("statBody").innerHTML = statGrounds();
     else if (v === "goals")
@@ -3647,7 +3807,7 @@ function start() {
   };
   onFirstOpen("stats", () => {
     $("stats").innerHTML =
-      '<h2>Statistics</h2><div class="tabs"><button class="on" data-s="overview">Overview</button><button data-s="seasons">Seasons</button><button data-s="players">Players</button><button data-s="teams">Teams</button><button data-s="goals">Goals</button><button data-s="competitions">Competitions</button><button data-s="grounds">Grounds</button><button data-s="other">Other Games</button></div><div id="statBody"></div>';
+      '<h2>Statistics</h2><div class="tabs"><button class="on" data-s="overview">Overview</button><button data-s="seasons">Seasons</button><button data-s="players">Players</button><button data-s="managers">Managers</button><button data-s="teams">Teams</button><button data-s="goals">Goals</button><button data-s="competitions">Competitions</button><button data-s="grounds">Grounds</button><button data-s="other">Other Games</button></div><div id="statBody"></div>';
     stats();
   });
   // In Memoriam: people Carl saw who have since died (register from the workbook's
