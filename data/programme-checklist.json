@@ -1,6 +1,6 @@
 {
  "note": "Coventry first-team games whose programme Carl has ticked on the tick list (written by scripts/update_checklist.py). Games in digital (hand-kept) had a digital programme only and games in none (hand-kept) had no official programme; every other Coventry game shows as missing.",
- "updated": "2026-12-27",
+ "updated": "2026-12-28",
  "digital": [
   "MATCH-000209",
   "MATCH-000225",
@@ -83,8 +83,13 @@
   "MATCH-000147",
   "MATCH-000148",
   "MATCH-000149",
+  "MATCH-000150",
+  "MATCH-000151",
   "MATCH-000152",
+  "MATCH-000153",
   "MATCH-000154",
+  "MATCH-000155",
+  "MATCH-000156",
   "MATCH-000160",
   "MATCH-000174",
   "MATCH-000176",
