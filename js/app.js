@@ -930,7 +930,8 @@ function start() {
       avg = att.length ? Math.round(att.reduce((a, m) => a + +m.attendance, 0) / att.length) : 0,
       miles = ms.reduce((a, m) => a + (+m.miles || 0), 0),
       newG = Object.values(FIRST_AT).filter((m) => m.season === s),
-      homeN = ms.filter((m) => m.home === "Coventry City").length,
+      homeN = ms.filter((m) => place(m) === "home").length,
+      awayN = ms.filter((m) => place(m) === "away").length,
       margin = (m) => +m.cg - +m.og,
       bestW = [...ms].filter((m) => m.wdl === "W").sort((a, b) => margin(b) - margin(a) || +b.cg - +a.cg)[0],
       worstL = [...ms].filter((m) => m.wdl === "L").sort((a, b) => margin(a) - margin(b) || +b.og - +a.og)[0],
@@ -955,7 +956,7 @@ function start() {
       ? `<h2>${s.replace("/", "–")} season</h2>` +
         finishBanner(s, ms) +
         statCards([
-          [t.g, "Coventry games", "⚽", `${homeN} home · ${t.g - homeN} away/neutral`],
+          [t.g, "Coventry games", "⚽", homeAway(homeN, awayN, t.g)],
           [`W${t.w} D${t.d} L${t.l}`, "Record", "📊", `${Math.round((100 * t.w) / t.g)}% won`],
           [`${t.gf}–${t.ga}`, "Goals", "🥅", `${(t.gf / t.g).toFixed(2)} scored per game`],
           [
@@ -2821,11 +2822,11 @@ function start() {
         cards([
           matchCard(
             "Biggest home win",
-            best(wins, covMargin, (m) => m.home === "Coventry City"),
+            best(wins, covMargin, (m) => place(m) === "home"),
           ),
           matchCard(
             "Biggest away win",
-            best(wins, covMargin, (m) => m.away === "Coventry City"),
+            best(wins, covMargin, (m) => place(m) === "away"),
           ),
           matchCard(
             "Heaviest defeat",
@@ -2892,7 +2893,7 @@ function start() {
       let g = [...group(chrono, (m) => m.stadium)].map(([s, ms]) => ({ s, ms, n: ms.length })),
         away = [
           ...group(
-            seniorAsc.filter((m) => m.away === "Coventry City"),
+            seniorAsc.filter((m) => place(m) === "away"),
             (m) => m.stadium,
           ),
         ].map(([s, ms]) => ({ s, ms, n: ms.length })),
@@ -2972,7 +2973,7 @@ function start() {
       );
       add(
         "First Coventry away game",
-        seniorAsc.find((m) => m.away === "Coventry City"),
+        seniorAsc.find((m) => place(m) === "away"),
       );
       add(
         "First Coventry win",
@@ -3187,8 +3188,8 @@ function start() {
         ["Clean sheets", (m) => +m.og === 0],
         ["Without a win", (m) => m.wdl !== "W"],
         ["Losing", (m) => m.wdl === "L"],
-        ["Unbeaten at home", (m) => m.wdl !== "L", (m) => m.home === "Coventry City" && m.stadium !== "Wembley Stadium"],
-        ["Unbeaten away", (m) => m.wdl !== "L", (m) => m.away === "Coventry City" && m.stadium !== "Wembley Stadium"],
+        ["Unbeaten at home", (m) => m.wdl !== "L", (m) => place(m) === "home"],
+        ["Unbeaten away", (m) => m.wdl !== "L", (m) => place(m) === "away"],
       ].map(([label, test, only]) => {
         let list = only ? seniorAsc.filter(only) : seniorAsc,
           b = streak(list, test),
@@ -3308,7 +3309,7 @@ function start() {
         })
         .filter(Boolean),
       longSpan = best(spans, (x) => x.d),
-      firstAway = seniorAsc.find((m) => m.away === "Coventry City"),
+      firstAway = seniorAsc.find((m) => place(m) === "away"),
       newest = best(
         [...group(chrono, (m) => m.stadium)].map(([s, ms]) => ms[0]),
         (m) => dayNo(m),
@@ -3499,9 +3500,9 @@ function start() {
   }
   function statsOverview() {
     let t = tally(senior),
-      home = tally(senior.filter((m) => m.home === "Coventry City")),
-      away = tally(senior.filter((m) => m.away === "Coventry City")),
-      neutral = tally(senior.filter((m) => m.home !== "Coventry City" && m.away !== "Coventry City")),
+      home = tally(senior.filter((m) => place(m) === "home")),
+      away = tally(senior.filter((m) => place(m) === "away")),
+      neutral = tally(senior.filter((m) => place(m) === "neutral")),
       cs = senior.filter((m) => +m.og === 0).length,
       att = senior.filter((m) => +m.attendance),
       avg = att.length ? Math.round(att.reduce((a, m) => a + +m.attendance, 0) / att.length) : 0,
@@ -3895,10 +3896,9 @@ function start() {
     let rows = [...seasonRows].filter((r) => r.g).sort((a, b) => a.s.localeCompare(b.s)),
       cats = rows.map((r) => r.s),
       ms = (s) => senior.filter((m) => m.season === s),
-      neutral = (m) => m.stadium === "Wembley Stadium",
-      home = rows.map((r) => ms(r.s).filter((m) => m.home === "Coventry City" && !neutral(m)).length),
-      away = rows.map((r) => ms(r.s).filter((m) => m.away === "Coventry City" && !neutral(m)).length),
-      wem = rows.map((r) => ms(r.s).filter(neutral).length),
+      home = rows.map((r) => ms(r.s).filter((m) => place(m) === "home").length),
+      away = rows.map((r) => ms(r.s).filter((m) => place(m) === "away").length),
+      neutral = rows.map((r) => ms(r.s).filter((m) => place(m) === "neutral").length),
       miles = rows.map((r) => ms(r.s).reduce((a, m) => a + (+m.miles || 0), 0)),
       weak = rows.map((r) => r.g < 5),
       tot = tally(senior),
@@ -3921,7 +3921,7 @@ function start() {
       svgTrend("Games I went to", cats, [
         { name: "Home", type: "bar", c: "#1a6f9f", v: home },
         { name: "Away", type: "bar", c: "#6cc4ea", v: away },
-        { name: "Wembley", type: "bar", c: "#e0b020", v: wem },
+        { name: "Neutral", type: "bar", c: "#e0b020", v: neutral },
       ]) +
       svgTrend("Win rate", cats, [{ name: "Win %", c: "#3aa655", v: rows.map((r) => r.pct), weak }], {
         max: 1,
@@ -4718,9 +4718,14 @@ function start() {
   }
   // Every Coventry first-team game by season, each marked as have or missing
   let checkShow = "all";
-  // Was this Coventry game at home, away or on neutral ground?
+  // Was this Coventry game at home, away or on neutral ground? Every home and away count uses this,
+  // because Coventry are often named as the home team at Wembley.
   function place(m) {
     return m.neutral || m.stadium === "Wembley Stadium" ? "neutral" : m.home === "Coventry City" ? "home" : "away";
+  }
+  function homeAway(home, away, games) {
+    let neutral = games - home - away;
+    return `${home} home · ${away} away${neutral ? ` · ${neutral} neutral` : ""}`;
   }
   function checklistPage() {
     let owned = new Set(CHECKLIST.owned),
@@ -4847,7 +4852,8 @@ function start() {
   }
   function yearReview(y, ms, last, lastMs) {
     let t = tally(ms),
-      homeN = ms.filter((m) => m.home === "Coventry City").length,
+      homeN = ms.filter((m) => place(m) === "home").length,
+      awayN = ms.filter((m) => place(m) === "away").length,
       newG = Object.values(FIRST_AT).filter((m) => m.iso.startsWith(y)).sort(byDate),
       lastNew = Object.values(FIRST_AT).filter((m) => m.iso.startsWith(last)).length,
       vs = (v) => (lastMs.length ? ` · ${v} in ${last}` : ""),
@@ -4895,7 +4901,7 @@ function start() {
     LB.groups["y:" + y] = photos;
     return (
       statCards([
-        [t.g, "Coventry games", "⚽", `${homeN} home, ${t.g - homeN} away/neutral${vs(lastMs.length)}`],
+        [t.g, "Coventry games", "⚽", homeAway(homeN, awayN, t.g) + vs(lastMs.length)],
         [`W${t.w} D${t.d} L${t.l}`, "Record", "📊", `${pct(t.w, t.g)} won${vs(pct(tally(lastMs).w, lastMs.length))}`],
         [`${t.gf}–${t.ga}`, "Goals for and against", "🥅", `${plural(t.gf + t.ga, "goal")} seen${vs(tally(lastMs).gf + tally(lastMs).ga)}`],
         [newG.length, "New grounds", "🏟️", `first time with Coventry${vs(lastNew)}`],
