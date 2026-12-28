@@ -15,7 +15,7 @@ team name to the folder (photos-inbox/2026-12-19 Bournemouth) to pick one. Photo
 match nothing are left where they are and listed; added ones move to photos-inbox/_added/.
 
 Each photo is turned the right way up, shrunk to a web size (1280px on the long side)
-plus a small thumbnail (400px), saved without its EXIF data (no GPS/phone details)
+plus a small thumbnail (400px), saved as WebP (about 20% smaller than JPEG) without its EXIF data (no GPS/phone details)
 to assets/photos/<match id>/, and listed in data/photos.json, which the match page,
 ground page and match lists read. Photos keep the order given (folders: file-name order,
 which for phone photos is the order taken). Running it again for the same match adds
@@ -56,13 +56,13 @@ def add_files(db, mid, files):
         im = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
         big = im.copy()
         big.thumbnail((FULL, FULL), Image.LANCZOS)
-        big.save(out / f"{n:02d}.jpg", "JPEG", quality=74, optimize=True, progressive=True)
+        big.save(out / f"{n:02d}.webp", "WEBP", quality=72, method=6)
         sm = im.copy()
         sm.thumbnail((THUMB, THUMB), Image.LANCZOS)
-        sm.save(out / f"{n:02d}-t.jpg", "JPEG", quality=70, optimize=True)
-        photos.append({"src": f"assets/photos/{mid}/{n:02d}.jpg", "thumb": f"assets/photos/{mid}/{n:02d}-t.jpg", "from": f.name})
+        sm.save(out / f"{n:02d}-t.webp", "WEBP", quality=70, method=6)
+        photos.append({"src": f"assets/photos/{mid}/{n:02d}.webp", "thumb": f"assets/photos/{mid}/{n:02d}-t.webp", "from": f.name})
         added.append(f)
-        print(f"{mid} {n:02d}.jpg  <- {f.name}")
+        print(f"{mid} {n:02d}.webp  <- {f.name}")
     print(f"{len(photos)} photos for {mid}")
     return added
 
@@ -138,7 +138,7 @@ def load():
 def save(db):
     db["matches"] = dict(sorted(db.get("matches", {}).items()))
     DATA.write_text(json.dumps(db, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    size = sum(p.stat().st_size for p in (ROOT / "assets" / "photos").rglob("*.jpg"))
+    size = sum(p.stat().st_size for p in (ROOT / "assets" / "photos").rglob("*") if p.is_file())
     print(f"All match photos now {size / 1e6:.1f} MB")
 
 
