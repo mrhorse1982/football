@@ -57,6 +57,10 @@ TEAM_RENAMES = {
     # (MATCH-000373), which hid Fernandez's goal from the scoreboard; Carl, 21 Dec 2026
     "Espanyol": "RCD Espanyol",
 }
+# Referees written two ways in the workbook's Visit Log
+REFEREE_RENAMES = {
+    "Andrew Madley": "Andy Madley",
+}
 # Site spelling for a player whose workbook name is wrong (fixes typos without
 # touching the workbook). Applied to line-ups, goals and cards on every rebuild.
 PLAYER_RENAMES = {
@@ -300,7 +304,7 @@ def build_matches(wb, previous):
             "og": num(r.get("Opponent Goals")) if cov else 0,
             "wdl": res[:1].upper() if cov and res else "",
             "cov": cov,
-            "referee": text(r.get("Referee")),
+            "referee": REFEREE_RENAMES.get(text(r.get("Referee")), text(r.get("Referee"))),
             "hm": managers[mid].get("home", ""), "am": managers[mid].get("away", ""),
             "kickoff": fmt_time(r.get("Kick-off Time")),
             "hc": text(r.get("Home Country")), "ac": text(r.get("Away Country")),

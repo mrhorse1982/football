@@ -393,6 +393,28 @@ function start() {
   function mgLink(n) {
     return `<span class="link" data-manager="${EA(n)}">${E(n)}</span>`;
   }
+  // Every referee with the games I saw them take charge of. r is Coventry's result ("" when Coventry weren't playing);
+  // y and red are the cards shown. As in the workbook, a second yellow is a booking and a sending-off.
+  const REFEREES = {};
+  [...DB.matches]
+    .sort((a, b) => a.iso.localeCompare(b.iso) || a.id.localeCompare(b.id))
+    .forEach((m) => {
+      if (!m.referee) return;
+      let home = /^Coventry City\b/.test(m.home),
+        f = home ? +m.hs : +m.as,
+        a = home ? +m.as : +m.hs,
+        x = { m, r: "", y: 0, red: 0, covY: 0, covRed: 0 };
+      if (home || /^Coventry City\b/.test(m.away)) x.r = f > a ? "W" : f < a ? "L" : "D";
+      for (let e of m.events || []) {
+        let cov = /^Coventry City\b/.test(e.team);
+        if (e.icon.includes("🟨")) x.y++, cov && x.covY++;
+        if (e.icon.includes("🟥")) x.red++, cov && x.covRed++;
+      }
+      (REFEREES[m.referee] ||= []).push(x);
+    });
+  function rfLink(n) {
+    return `<span class="link" data-referee="${EA(n)}">${E(n)}</span>`;
+  }
   function lu(m, t, a) {
     let pairs = SUBS[m.id] || [],
       onFor = (x) => pairs.find((q) => q[0] === x.name && a.some((y) => y.name === q[1])),
@@ -448,7 +470,7 @@ function start() {
     `<button class="add" data-t="add">${tabName("add")}</button>`;
   $("main").innerHTML =
     tabs.map((x) => `<section id="${x[0]}" class="${x[0] === "home" ? "" : "hide"}"></section>`).join("") +
-    `<section id="player" class="hide"></section><section id="match" class="hide"></section><section id="ground" class="hide"></section><section id="comp" class="hide"></section><section id="manager" class="hide"></section>`;
+    `<section id="player" class="hide"></section><section id="match" class="hide"></section><section id="ground" class="hide"></section><section id="comp" class="hide"></section><section id="manager" class="hide"></section><section id="referee" class="hide"></section>`;
   document.body.insertAdjacentHTML(
     "beforeend",
     `<div class="scrim" id="scrim"></div><div class="moremenu" id="more">${Object.entries(GROUPS)
@@ -555,6 +577,7 @@ function start() {
     if (s.v === "player") return "#player/" + encodeURIComponent(s.a);
     if (s.v === "ground") return "#ground/" + encodeURIComponent(s.a);
     if (s.v === "manager") return "#manager/" + encodeURIComponent(s.a);
+    if (s.v === "referee") return "#referee/" + encodeURIComponent(s.a);
     if (s.v === "comp") return "#comp/" + encodeURIComponent(s.a) + (s.m ? "/" + s.m : "");
     if (s.v === "collection") return "#collection/" + (s.a || "tickets");
     if (s.v === "teams" && s.q) return "#teams/" + encodeURIComponent(s.q);
@@ -569,6 +592,7 @@ function start() {
     if (v === "player") return DB.players.some((x) => x.name === a) ? { v, a } : { v: "players" };
     if (v === "ground") return isGround(a) ? { v, a } : { v: "grounds", s: "grounds" };
     if (v === "manager") return MANAGERS[a] ? { v, a } : { v: "home" };
+    if (v === "referee") return REFEREES[a] ? { v, a } : { v: "stats", s: "referees" };
     if (v === "comp") {
       let m = rest.length > 1 && ["senior", "all"].includes(rest.at(-1)) ? rest.pop() : undefined;
       a = decodeURIComponent(rest.join("/"));
@@ -585,7 +609,7 @@ function start() {
       let m = MID[s.a];
       return m ? `${m.home} ${m.hs}–${m.as} ${m.away}` : "match";
     }
-    if (s.v === "player" || s.v === "ground") return s.a;
+    if (s.v === "player" || s.v === "ground" || s.v === "referee") return s.a;
     if (s.v === "manager") return s.a + (samePerson(s.a) ? " (manager)" : "");
     if (s.v === "comp") return s.a + (s.m === "all" ? " (all games)" : "");
     if (s.v === "collection") return COLLECTION[s.a || "tickets"].title;
@@ -598,6 +622,7 @@ function start() {
     else if (s.v === "player") playerPage(s.a);
     else if (s.v === "ground") groundPage(s.a);
     else if (s.v === "manager") managerPage(s.a);
+    else if (s.v === "referee") refereePage(s.a);
     else if (s.v === "comp") compPage(s.a, s.m);
     else if (s.v === "collection") collectionPage(s.a || "tickets");
     else if (s.v === "teams" && s.q) {
@@ -623,11 +648,11 @@ function start() {
   }
   function go(s) {
     let cur = history.state || parseHash();
-    if (hashFor(s) === hashFor(cur) && !["match", "player", "ground", "comp", "manager"].includes(s.v)) return render(s);
+    if (hashFor(s) === hashFor(cur) && !["match", "player", "ground", "comp", "manager", "referee"].includes(s.v)) return render(s);
     history.replaceState({ ...cur, y: window.scrollY }, "", location.href);
     history.pushState({ ...s, n: (cur.n || 0) + 1, from: labelFor(cur) }, "", hashFor(s));
     render(s);
-    if (s.v !== cur.v && !["match", "player", "ground", "comp", "manager"].includes(s.v)) window.scrollTo(0, 0);
+    if (s.v !== cur.v && !["match", "player", "ground", "comp", "manager", "referee"].includes(s.v)) window.scrollTo(0, 0);
   }
   window.addEventListener("popstate", (e) => {
     openMore(false);
@@ -1768,6 +1793,46 @@ function start() {
     decorate($("manager"));
     window.scrollTo(0, 0);
   }
+  // ---- Referee page: the games I saw one referee take charge of, opened from a match page or the Referees tabs
+  function refereePage(n) {
+    let gs = REFEREES[n];
+    if (!gs) return;
+    let t = refereeSum(gs),
+      first = gs[0].m.iso,
+      last = gs.at(-1).m.iso,
+      years = first.slice(0, 4) + (last.slice(0, 4) !== first.slice(0, 4) ? "–" + last.slice(0, 4) : ""),
+      games = (k) => `${k} game${k === 1 ? "" : "s"}`,
+      cards = (y, r) => `🟨 ${y}${r ? ` 🟥 ${r}` : ""}`,
+      comps = [...new Set(gs.map((x) => cKey(x.m)))].map((k) => [k, gs.filter((x) => cKey(x.m) === k)]).sort((a, b) => b[1].length - a[1].length),
+      row = (x) =>
+        `<a class="pm-row ${x.r}" href="#${x.m.id}"><span class="pm-date">${E(nice(x.m.iso))}${pcam(x.m)}<span class="sub">${E(compLabel(x.m))}</span></span><span class="pm-t mh">${E(x.m.home)}${crest(x.m.home)}</span><span class="pm-score">${x.m.hs}–${x.m.as}</span><span class="pm-t">${crest(x.m.away)}${E(x.m.away)}</span><span class="pm-role"><span class="tag">${x.y || x.red ? cards(x.y, x.red) : "No cards"}</span>${x.r ? `<span class="chip ${x.r}">${x.r}</span>` : ""}</span></a>`;
+    tab("referee");
+    $("referee").innerHTML =
+      `<div class="pp-hero">${avatar(n)}<div class="pp-id"><h2>${E(n)}</h2><div class="sub">Referee · ${first === last ? `seen ${E(nice(first))}` : `first seen ${E(nice(first))} · last seen ${E(nice(last))}`}${n.includes("†") ? " · In Memoriam" : ""}</div></div></div>` +
+      statCards([
+        [gs.length, "Games seen in charge", "⚖️", years],
+        t.g
+          ? [`W${t.w} D${t.d} L${t.l}`, "Coventry's results", "📊", `${pct(t.w, t.g)} won from ${games(t.g)}`]
+          : ["–", "Coventry's results", "📊", "never seen with Coventry"],
+        [cards(t.y, t.red), "Cards shown", "🗂️", `${t.perGame.toFixed(1)} a game`],
+        ...(t.g ? [[cards(t.covY, t.covRed), "Cards to Coventry", "🏠", `${cards(t.oppY, t.oppRed)} to their opponents`]] : []),
+      ]) +
+      (t.g
+        ? `<div class="form-wrap"><b>Coventry's results</b><div class="form">${gs
+            .filter((x) => x.r)
+            .map((x) => `<a class="fchip ${x.r}" href="#${x.m.id}" title="${EA(x.m.date)} · ${EA(x.m.home)} ${x.m.hs}–${x.m.as} ${EA(x.m.away)}">${x.r}</a>`)
+            .join("")}</div><span class="sub">oldest → newest</span></div>`
+        : "") +
+      `<div class="pp-cols"><div><h3 class="sec">Every game (${gs.length})</h3><div class="pm-list">${[...gs].reverse().map(row).join("")}</div></div>` +
+      `<aside><h3 class="sec">Competitions</h3>${comps
+        .map(([k, xs]) => {
+          let c = refereeSum(xs);
+          return `<div class="pp-tcard"><div><b>${compLink(xs[0].m, k)}</b><div class="sub">${games(xs.length)}${c.g ? ` · Coventry W${c.w} D${c.d} L${c.l}` : ""} · ${cards(c.y, c.red)}</div></div></div>`;
+        })
+        .join("")}</aside></div>`;
+    decorate($("referee"));
+    window.scrollTo(0, 0);
+  }
   // ---- Youth tab
   function youthView() {
     let ids = new Set(youth.map((m) => m.id)),
@@ -2314,6 +2379,107 @@ function start() {
       )
     );
   }
+  // Totals for a list of one referee's games: g, w, d, l count Coventry games only, cards count every game
+  function refereeSum(gs) {
+    let t = { n: gs.length, g: 0, w: 0, d: 0, l: 0, y: 0, red: 0, covY: 0, covRed: 0, oppY: 0, oppRed: 0, run: 0 },
+      run = 0;
+    gs.forEach((x) => {
+      t.y += x.y;
+      t.red += x.red;
+      if (!x.r) return;
+      t.g++;
+      t[x.r.toLowerCase()]++;
+      t.covY += x.covY;
+      t.covRed += x.covRed;
+      t.oppY += x.y - x.covY;
+      t.oppRed += x.red - x.covRed;
+      run = x.r === "L" ? 0 : run + 1;
+      t.run = Math.max(t.run, run);
+    });
+    t.perGame = (t.y + t.red) / t.n;
+    return t;
+  }
+  function refereeRows() {
+    return Object.entries(REFEREES).map(([name, gs]) => ({
+      name,
+      gs,
+      ...refereeSum(gs),
+      comps: [...new Set(gs.map((x) => cKey(x.m)))],
+      first: gs[0].m,
+      last: gs.at(-1).m,
+    }));
+  }
+  function refereeRecords() {
+    let rows = refereeRows(),
+      wdl = (r) => `W${r.w} D${r.d} L${r.l}`,
+      shown = (r) => `${r.y} yellow, ${r.red} red`,
+      top = (key, f = () => true, tie = (r) => r.n) =>
+        rows.filter(f).sort((a, b) => key(b) - key(a) || tie(b) - tie(a) || a.name.localeCompare(b.name)),
+      rb = (title, icon, list, unit) => board(title, icon, list, unit, rfLink),
+      cov5 = (r) => r.g >= 5,
+      five = (r) => r.n >= 5,
+      span = (r) => (Date.parse(r.last.iso) - Date.parse(r.first.iso)) / 864e5 / 365.25,
+      // each referee's most card-filled game
+      busiest = rows
+        .map((r) => ({ r, x: [...r.gs].sort((a, b) => b.y + b.red - a.y - a.red || b.red - a.red)[0] }))
+        .sort((a, b) => b.x.y + b.x.red - a.x.y - a.x.red || b.x.red - a.x.red || a.r.name.localeCompare(b.r.name));
+    return (
+      `<p class="meta">Every Coventry side (first team, U21 and others) counts as Coventry. A game settled on penalties is a draw. A second yellow counts as a yellow and a red. Runs count only the games I saw. Click any name for the referee's page.</p>` +
+      `<h3>Seen most</h3><div class="lb-grid">` +
+      rb("Most games refereed", "⚖️", top((r) => r.n).map((r) => ({ name: r.name, v: r.n })), "games") +
+      rb("Longest span watching a referee", "📅", top(span, (r) => r.n > 1).map((r) => ({ name: r.name, v: span(r), label: `${span(r).toFixed(1)} yrs`, sub: `${r.first.iso.slice(0, 4)}–${r.last.iso.slice(0, 4)}` })), "") +
+      `</div><h3>With Coventry</h3><div class="lb-grid">` +
+      rb("Best Coventry win rate (5+ games)", "🏆", top((r) => r.w / r.g, cov5, (r) => r.g).map((r) => ({ name: r.name, v: r.w / r.g, label: pct(r.w, r.g), sub: wdl(r) })), "") +
+      rb("Highest Coventry defeat rate (5+ games)", "😩", top((r) => r.l / r.g, cov5, (r) => r.g).map((r) => ({ name: r.name, v: r.l / r.g, label: pct(r.l, r.g), sub: wdl(r) })), "") +
+      rb("Most Coventry wins", "✅", top((r) => r.w, () => true, (r) => -r.g).map((r) => ({ name: r.name, v: r.w, sub: `from ${r.g}` })), "wins") +
+      rb("Most Coventry defeats", "❌", top((r) => r.l, () => true, (r) => -r.g).map((r) => ({ name: r.name, v: r.l, sub: `from ${r.g}` })), "defeats") +
+      rb("Longest Coventry unbeaten run", "🔥", top((r) => r.run, () => true, (r) => r.w).map((r) => ({ name: r.name, v: r.run, sub: wdl(r) })), "games") +
+      `</div><h3>Cards</h3><div class="lb-grid">` +
+      rb("Most cards shown", "🟨", top((r) => r.y + r.red).map((r) => ({ name: r.name, v: r.y + r.red, sub: shown(r) })), "cards") +
+      rb("Most reds shown", "🟥", top((r) => r.red, () => true, (r) => -r.n).map((r) => ({ name: r.name, v: r.red, sub: `in ${r.n} game${r.n === 1 ? "" : "s"}` })), "reds") +
+      rb("Strictest: cards a game (5+ games)", "📈", top((r) => r.perGame, five).map((r) => ({ name: r.name, v: r.perGame, label: r.perGame.toFixed(1), sub: shown(r) })), "") +
+      rb("Most lenient: cards a game (5+ games)", "🕊️", top((r) => -r.perGame, five).map((r) => ({ name: r.name, v: 1, label: r.perGame.toFixed(1), sub: shown(r) })), "") +
+      rb("Most cards in one game", "🗂️", busiest.map(({ r, x }) => ({ name: r.name, v: x.y + x.red, sub: `${x.m.home} v ${x.m.away}, ${x.m.date}` })), "cards") +
+      `</div>`
+    );
+  }
+  function statReferees() {
+    let rows = refereeRows().sort((a, b) => b.n - a.n || b.g - a.g || a.name.localeCompare(b.name)),
+      none = DB.matches.filter((m) => !m.referee).length,
+      sum = (k) => rows.reduce((a, r) => a + r[k], 0),
+      newBy = {};
+    rows.forEach((r) => (newBy[r.first.season] = (newBy[r.first.season] || 0) + 1));
+    return (
+      statCards([
+        [rows.length, "Referees seen", "⚖️", `${rows.filter((r) => r.n === 1).length} of them only once`],
+        [rows.filter((r) => r.g).length, "Refereed Coventry", "🏠", "any Coventry side"],
+        [rows.filter((r) => r.n >= 5).length, "Seen 5 times or more", "🔁", `most is ${rows[0].n}`],
+        [(sum("y") + sum("red")).toLocaleString(), "Cards shown", "🗂️", `${sum("y").toLocaleString()} yellow, ${sum("red")} red · ${((sum("y") + sum("red")) / sum("n")).toFixed(1)} a game`],
+        [none, "Games with no referee recorded", "❔", "mostly friendlies"],
+      ]) +
+      `<div class="chart-grid">${chart(
+        "Coventry record by referee (15 most seen)",
+        [...rows]
+          .sort((a, b) => b.g - a.g || b.w - a.w || a.name.localeCompare(b.name))
+          .slice(0, 15)
+          .map((r) => ({ ...wdlRow(r.name, r), html: rfLink(r.name) })),
+        { legend: wdlLegend() },
+      )}${chart(
+        "New referees seen each season",
+        Object.entries(newBy)
+          .sort((a, b) => b[0].localeCompare(a[0]))
+          .map(([se, n]) => ({ label: se, parts: [["B", n]], value: n })),
+      )}</div>` +
+      `<h3>Every referee</h3><p class="meta">W, D, L and Win % are Coventry's results. Cards count both teams, and a second yellow counts as a yellow and a red.</p>${searchBox("Search referees")}` +
+      T(
+        ["Referee", "Games", "Coventry games", "W", "D", "L", "Win %", "Yellows", "Reds", "Cards a game", "First seen", "Last seen"],
+        rows.map(
+          (r) =>
+            `<tr><td>${rfLink(r.name)}</td><td>${r.n}</td>${(r.g ? [r.g, r.w, r.d, r.l, pct(r.w, r.g)] : ["", "", "", "", ""]).map((v) => `<td>${v}</td>`).join("")}<td>${r.y}</td><td>${r.red}</td><td>${r.perGame.toFixed(1)}</td><td class="sub">${r.first.iso}</td><td class="sub">${r.last.iso}</td></tr>`,
+        ),
+      )
+    );
+  }
   // ---- Records > Teams: podium leaderboards
   function badge(team) {
     return crest(team, "tb");
@@ -2552,6 +2718,7 @@ function start() {
         "</div>";
     else if (v === "players") $("recordBody").innerHTML = playerRecords();
     else if (v === "managers") $("recordBody").innerHTML = managerRecords();
+    else if (v === "referees") $("recordBody").innerHTML = refereeRecords();
     else $("recordBody").innerHTML = moreRecords(v);
     if (v === "headline") $("recordBody").innerHTML += headlineExtra();
     onTab($("records"), "data-r", v);
@@ -3157,14 +3324,14 @@ function start() {
       refs = [
         ...group(
           chrono.filter((m) => m.referee),
-          (m) => m.referee.replace(" †", ""),
+          (m) => m.referee,
         ),
       ].map(([r, ms]) => ({ r, n: ms.length })),
       ref = best(refs, (x) => x.n),
       covRefs = [
         ...group(
           seniorAsc.filter((m) => m.referee),
-          (m) => m.referee.replace(" †", ""),
+          (m) => m.referee,
         ),
       ]
         .map(([r, ms]) => ({ t: r, ...tally(ms) }))
@@ -3240,15 +3407,15 @@ function start() {
         ["Most games in a season", gamesS && gamesS.s, gamesS && `${gamesS.n} games (all matches)`],
       ]) +
       sec("Referees", [
-        ["Most seen referee", ref && E(ref.r), ref && `${ref.n} games`],
+        ["Most seen referee", ref && rfLink(ref.r), ref && `${ref.n} games`],
         [
           "Best Coventry record with a referee (5+ games)",
-          luckyRef && E(luckyRef.t),
+          luckyRef && rfLink(luckyRef.t),
           luckyRef && rec(luckyRef),
         ],
         [
           "Worst Coventry record with a referee (5+ games)",
-          unluckyRef && E(unluckyRef.t),
+          unluckyRef && rfLink(unluckyRef.t),
           unluckyRef && rec(unluckyRef),
         ],
       ]) +
@@ -3261,7 +3428,7 @@ function start() {
   };
   onFirstOpen("records", () => {
     $("records").innerHTML =
-      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="managers">Managers</button><button data-r="teams">Teams</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
+      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="managers">Managers</button><button data-r="referees">Referees</button><button data-r="teams">Teams</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
     records();
   });
   // ---- Charts and decoration for the Records and Statistics tabs
@@ -3784,6 +3951,7 @@ function start() {
         );
     else if (v === "players") $("statBody").innerHTML = statPlayers();
     else if (v === "managers") $("statBody").innerHTML = statManagers();
+    else if (v === "referees") $("statBody").innerHTML = statReferees();
     else if (v === "teams") $("statBody").innerHTML = statTeams();
     else if (v === "grounds") $("statBody").innerHTML = statGrounds();
     else if (v === "goals")
@@ -3807,7 +3975,7 @@ function start() {
   };
   onFirstOpen("stats", () => {
     $("stats").innerHTML =
-      '<h2>Statistics</h2><div class="tabs"><button class="on" data-s="overview">Overview</button><button data-s="seasons">Seasons</button><button data-s="players">Players</button><button data-s="managers">Managers</button><button data-s="teams">Teams</button><button data-s="goals">Goals</button><button data-s="competitions">Competitions</button><button data-s="grounds">Grounds</button><button data-s="other">Other Games</button></div><div id="statBody"></div>';
+      '<h2>Statistics</h2><div class="tabs"><button class="on" data-s="overview">Overview</button><button data-s="seasons">Seasons</button><button data-s="players">Players</button><button data-s="managers">Managers</button><button data-s="referees">Referees</button><button data-s="teams">Teams</button><button data-s="goals">Goals</button><button data-s="competitions">Competitions</button><button data-s="grounds">Grounds</button><button data-s="other">Other Games</button></div><div id="statBody"></div>';
     stats();
   });
   // In Memoriam: people Carl saw who have since died (register from the workbook's
@@ -3828,11 +3996,14 @@ function start() {
         m: byId.get(x.last),
         kind: x.role === "Manager" || x.role === "Referee" ? x.role : "Player",
       })),
-      // Names open the person's own page. Referees have none, so theirs opens the game.
+      referees = new Map(Object.keys(REFEREES).map((n) => [plainName(n), n])),
+      // Names open the person's own page
       name = (x) => {
         let pn = players.get(plainName(x.name)),
-          mn = managers.get(plainName(x.name));
+          mn = managers.get(plainName(x.name)),
+          rn = referees.get(plainName(x.name));
         if (x.kind === "Manager" && mn) return `<span class="link" data-manager="${EA(mn)}">${E(x.name)}</span>`;
+        if (x.kind === "Referee" && rn) return `<span class="link" data-referee="${EA(rn)}">${E(x.name)}</span>`;
         if (x.kind === "Player" && pn) return `<span class="link" data-player="${EA(pn)}">${E(x.name)}</span>`;
         return x.m ? `<a class="link" href="#${x.m.id}">${E(x.name)}</a>` : E(x.name);
       },
@@ -3965,6 +4136,8 @@ function start() {
     }
     let mg = e.target.closest("[data-manager]");
     if (mg) return go({ v: "manager", a: mg.dataset.manager });
+    let rf = e.target.closest("[data-referee]");
+    if (rf) return go({ v: "referee", a: rf.dataset.referee });
     let gl = e.target.closest("[data-groundlink]");
     if (gl) {
       e.preventDefault();
@@ -4006,15 +4179,16 @@ function start() {
     const IDX = [
       ...DB.players.map((p) => ({ k: "player", name: p.name, n: p.cov.length + p.opp.length, sub: (n) => `${n} game${n === 1 ? "" : "s"} seen`, go: { v: "player", a: p.name } })),
       ...Object.entries(MANAGERS).map(([t, g]) => ({ k: "manager", name: t, n: g.length, sub: (n) => `${n} game${n === 1 ? "" : "s"} seen in charge`, go: { v: "manager", a: t } })),
+      ...Object.entries(REFEREES).map(([t, g]) => ({ k: "referee", name: t, n: g.length, sub: (n) => `${n} game${n === 1 ? "" : "s"} refereed`, go: { v: "referee", a: t } })),
       ...Object.entries(teamN).map(([t, n]) => ({ k: "team", name: t, n, sub: (n) => `${n} game${n === 1 ? "" : "s"}`, go: { v: "teams", q: t }, icon: crest(t) })),
       ...Object.entries(groundN).map(([g, n]) => ({ k: "ground", name: g, n, sub: (n) => (n ? `${n} visit${n === 1 ? "" : "s"}` : "not visited yet"), go: { v: "ground", a: g } })),
       ...Object.entries(compN).map(([c, n]) => ({ k: "comp", name: c, n, sub: (n) => `${n} game${n === 1 ? "" : "s"}`, go: { v: "comp", a: c } })),
     ].map((x) => ({ ...x, f: fold(x.name) }));
     const MIDX = DB.matches.map((m) => ({ m, f: fold(`${m.home} ${m.away} ${m.date} ${m.season} ${compLabel(m)} ${m.stadium} ${m.id}`) }));
-    const KIND = { player: ["👕", "Players"], manager: ["👔", "Managers"], team: ["🛡️", "Teams"], ground: ["🏟️", "Grounds"], comp: ["🏆", "Competitions"], match: ["⚽", "Matches"] };
+    const KIND = { player: ["👕", "Players"], manager: ["👔", "Managers"], referee: ["⚖️", "Referees"], team: ["🛡️", "Teams"], ground: ["🏟️", "Grounds"], comp: ["🏆", "Competitions"], match: ["⚽", "Matches"] };
     $("nav").querySelector(".add").insertAdjacentHTML(
       "beforebegin",
-      `<div class="ss" id="ss"><input id="ssq" type="search" placeholder="Search players, managers, teams, games…" autocomplete="off" aria-label="Search the site"><kbd>/</kbd><div class="ss-res hide" id="ssr" role="listbox"></div></div>`,
+      `<div class="ss" id="ss"><input id="ssq" type="search" placeholder="Search people, teams, games…" autocomplete="off" aria-label="Search the site"><kbd>/</kbd><div class="ss-res hide" id="ssr" role="listbox"></div></div>`,
     );
     let q = $("ssq"),
       res = $("ssr"),
@@ -4032,7 +4206,7 @@ function start() {
           return 0;
         },
         out = [];
-      for (let k of ["team", "player", "manager", "ground", "comp"]) {
+      for (let k of ["team", "player", "manager", "referee", "ground", "comp"]) {
         out.push(
           ...IDX.filter((x) => x.k === k)
             .map((x) => [score(x), x])
@@ -4172,7 +4346,7 @@ function start() {
     tab("match");
     $("match").innerHTML =
       `<div class="mp-hero t-${tone}"><div class="mp-meta">${compLink(m, m.competition)}${m.round ? " · " + E(m.round) : ""}</div><div class="mp-board"><div class="mp-team">${crest(m.home, "xl")}<b>${teamLink(m.home)}</b><span class="mp-sc">${scorers(m.home)}</span></div><div class="mp-score">${m.hs}<span>–</span>${m.as}${m.shootout ? `<div class="mp-pens">${E(m.shootout)}</div>` : ""}${m.cov ? `<div class="mp-res">${{ W: "Coventry won", D: "Draw", L: "Coventry lost" }[m.wdl] || ""}</div>` : ""}</div><div class="mp-team">${crest(m.away, "xl")}<b>${teamLink(m.away)}</b><span class="mp-sc">${scorers(m.away)}</span></div></div><div class="mp-meta">${E(nice(m.iso))}${m.kickoff ? " · " + E(m.kickoff) : ""} · ${gLink(m.stadium)}, ${E(m.location)}${m.neutral ? (m.groundClub === m.home ? " · tournament game, not a home game" : " · neutral venue") : ""}</div></div>` +
-      `<div class="mp-facts">${fact("Attendance", +m.attendance ? Number(m.attendance).toLocaleString() : "")}${fact("Referee", E(m.referee || ""))}${fact("My game number", `${i + 1} of ${ALLM.length}`)}${fact("Visit to this ground", nGround === 1 ? "First ever ⭐" : `${nGround}${["th", "st", "nd", "rd"][(nGround % 100 > 10 && nGround % 100 < 14) || nGround % 10 > 3 ? 0 : nGround % 10]}`)}${fact("Round trip", +m.miles ? `${Number(m.miles).toLocaleString()} miles` : "")}</div>` +
+      `<div class="mp-facts">${fact("Attendance", +m.attendance ? Number(m.attendance).toLocaleString() : "")}${fact("Referee", m.referee ? rfLink(m.referee) : "")}${fact("My game number", `${i + 1} of ${ALLM.length}`)}${fact("Visit to this ground", nGround === 1 ? "First ever ⭐" : `${nGround}${["th", "st", "nd", "rd"][(nGround % 100 > 10 && nGround % 100 < 14) || nGround % 10 > 3 ? 0 : nGround % 10]}`)}${fact("Round trip", +m.miles ? `${Number(m.miles).toLocaleString()} miles` : "")}</div>` +
       shootout() +
       (MPHOTOS[m.id]?.length
         ? ((LB.groups[m.id] = MPHOTOS[m.id]),
