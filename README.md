@@ -45,6 +45,12 @@ Every referee name opens a page with the games they took charge of. Names come f
 cards from the match events. If the workbook spells one referee two ways, add the name to `REFEREE_RENAMES` in
 `scripts/build_data.py`. Mark Haywood and Mark Heywood are two different people.
 
+## Coventry connections
+
+The Coventry Connections tab lists players seen for another club who also played for Coventry. Their dates at Coventry
+are in `data/connections.json`, made from the workbook by `scripts/build_connections.py`; run it after
+`scripts/build_data.py`. It warns about anyone seen for both who has no dates: add them to `EXTRA` in the script.
+
 ## Competition records
 
 Records > Competitions is worked out from the matches, so there is nothing to update by hand. The Coventry boards count

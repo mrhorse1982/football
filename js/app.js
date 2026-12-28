@@ -434,7 +434,7 @@ function start() {
   function card(m) {
     return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
   }
-  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", milestones: "🎯", teams: "🛡️", grounds: "🏟️", players: "👕", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
+  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", milestones: "🎯", teams: "🛡️", grounds: "🏟️", players: "👕", connections: "🔗", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
   const tabs = [
     ["home", "Overview"],
     ["seasons", "Seasons"],
@@ -444,6 +444,7 @@ function start() {
     ["teams", "Teams"],
     ["grounds", "Teams & Grounds"],
     ["players", "All Players"],
+    ["connections", "Coventry Connections"],
     ["youth", "Youth"],
     ["other", "Other Games"],
     ["records", "Records"],
@@ -457,7 +458,7 @@ function start() {
   const BAR = [["home", "Home"], ["seasons", "Seasons"], ["grounds", "Grounds"], ["players", "Players"]];
   const GROUPS = {
     Matches: ["seasons", "other", "youth"],
-    "Teams & people": ["teams", "grounds", "players", "memoriam"],
+    "Teams & people": ["teams", "grounds", "players", "connections", "memoriam"],
     "My football": ["year", "collection", "milestones"],
     "Facts & figures": ["records", "stats"],
   };
@@ -4167,6 +4168,135 @@ function start() {
       day = on.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
     return `<p class="mem-next">${+on === +today ? `Remembered today: <b>${E(x.name)}</b>, ${n}${th} anniversary` : `Next anniversary: <b>${E(x.name)}</b>, ${n}${th} anniversary on ${day}`}</p>`;
   }
+  // ---- Coventry Connections: players I've seen for another club who also played for Coventry at some point.
+  // Their dates at Coventry are in data/connections.json; the games come from the line-ups.
+  const HERE_NOW = "9999";
+  // Where a game falls in a player's Coventry career. Often only the year is known, so a game inside the last
+  // year of a spell counts as "after": they were on another club's team sheet that day.
+  function spellTiming(spells, iso) {
+    if (iso < spells[0][0]) return "before";
+    let last = spells.at(-1);
+    if (last[1].startsWith(HERE_NOW) ? false : iso.slice(0, 4) >= last[1].slice(0, 4)) return "after";
+    return "between";
+  }
+  function spellText(spells) {
+    return spells
+      .map(([a, b, loan]) => {
+        let y = a.slice(0, 4),
+          z = b.slice(0, 4);
+        return (z === HERE_NOW ? `${y} to now` : y === z ? y : `${y}–${z}`) + (loan ? " (loan)" : "");
+      })
+      .join(", ");
+  }
+  function connectionList() {
+    let on = (x) => !/unused|unconfirmed|unverified/i.test(x.role);
+    return DB.players
+      .filter((p) => SPELLS[p.name])
+      .map((p) => {
+        let spells = SPELLS[p.name],
+          games = p.opp
+            .filter((x) => on(x) && !isCov(x.team))
+            .map((x) => ({
+              m: MID[x.id],
+              team: x.team,
+              v: isCov(x.opp),
+              when: spellTiming(spells, MID[x.id].iso),
+              goals: p.goals.filter((g) => g.id === x.id && g.team === x.team).length,
+            }))
+            .sort((a, b) => b.m.iso.localeCompare(a.m.iso)),
+          clubs = {};
+        games.forEach((g) => (clubs[g.team] = (clubs[g.team] || 0) + 1));
+        return {
+          name: p.name,
+          spells,
+          games,
+          clubs: Object.entries(clubs).sort((a, b) => b[1] - a[1]),
+          cov: p.cov.filter(on).length,
+          covGoals: p.goals.filter((g) => isCov(g.team)).length,
+          now: spells.at(-1)[1].startsWith(HERE_NOW),
+          hurt: games.reduce((n, g) => n + (g.v ? g.goals : 0), 0),
+        };
+      })
+      .filter((x) => x.games.length)
+      .sort((a, b) => b.games.length - a.games.length || b.cov - a.cov || a.name.localeCompare(b.name));
+  }
+  const CN_FILTERS = [
+    ["", "All", () => true],
+    ["before", "Before they joined", (x) => x.games.some((g) => g.when === "before")],
+    ["after", "After they left", (x) => x.games.some((g) => g.when === "after")],
+    ["now", "At Coventry now", (x) => x.now],
+    ["hurt", "Scored against us", (x) => x.hurt],
+    ["never", "Never seen for Coventry", (x) => !x.cov],
+    ["other", "In games without Coventry", (x) => x.games.some((g) => !g.v)],
+  ];
+  function connectionsView(list) {
+    let games = (n) => `${n} game${n === 1 ? "" : "s"}`,
+      goals = (n) => (n ? `, ${n} goal${n === 1 ? "" : "s"}` : ""),
+      n = (k) => list.filter(CN_FILTERS.find((f) => f[0] === k)[2]).length,
+      when = { before: "Before", after: "After", between: "Between spells" },
+      hurt = list.reduce((t, x) => t + x.hurt, 0),
+      game = (g) =>
+        `<a href="#${g.m.id}"><span class="cn-when ${g.when}">${when[g.when]}</span><span><b>${E(g.m.home)} ${g.m.hs}–${g.m.as} ${E(g.m.away)}</b><span class="sub">${E(nice(g.m.iso))} · for ${E(g.team)}${g.goals ? " · " + "⚽".repeat(g.goals) : ""}</span></span></a>`,
+      card = (x) =>
+        `<div class="cn" data-name="${EA((x.name + " " + x.clubs.map((c) => c[0]).join(" ")).toLowerCase())}" data-cn="${CN_FILTERS.filter((f) => f[0] && f[2](x)).map((f) => f[0]).join(" ")}">` +
+        `<div class="cn-top">${avatar(x.name, true)}<div><div class="tile-name">${plink(x.name)}</div><div class="sub">At Coventry ${spellText(x.spells)}</div></div></div>` +
+        `<div class="cn-sides"><div>${crest("Coventry City")}<span>${x.cov ? `<b>${games(x.cov)}</b>${goals(x.covGoals)}` : "Never seen for Coventry"}</span></div>${x.clubs
+          .map(([t, k]) => `<div>${crest(t)}<span>${E(t)}: <b>${games(k)}</b>${goals(x.games.reduce((s, g) => s + (g.team === t ? g.goals : 0), 0))}</span></div>`)
+          .join("")}</div>` +
+        `<details><summary>${x.games.length === 1 ? "See the game" : `See the ${x.games.length} games`} for other clubs</summary><div class="cn-games">${x.games.map(game).join("")}</div></details></div>`;
+    return (
+      `<h2>Coventry Connections</h2><p>Players I've seen play for another club who also played for Coventry at some point.</p>` +
+      statCards([
+        [list.length, "Connections", "🔗", `${list.length - n("never")} of them I've also seen for Coventry`],
+        [n("before"), "Before they joined", "👀", "seen for another club first"],
+        [n("after"), "After they left", "👋", "seen again somewhere else"],
+        [n("now"), "At Coventry now", "🏠", "who I once saw for another club"],
+        [hurt, "Goals against us", "😬", `by ${n("hurt")} past or future Coventry players`],
+      ]) +
+      `<div class="lb-grid">` +
+      board("Seen most for other clubs", "👀", list.map((x) => ({ name: x.name, cov: true, v: x.games.length, sub: E(x.clubs.map((c) => c[0]).slice(0, 2).join(", ")) + (x.clubs.length > 2 ? ` +${x.clubs.length - 2}` : "") })), "games") +
+      board(
+        "Scored most against Coventry",
+        "😬",
+        [...list].sort((a, b) => b.hurt - a.hurt || a.name.localeCompare(b.name)).map((x) => ({ name: x.name, cov: true, v: x.hurt, sub: E([...new Set(x.games.filter((g) => g.v && g.goals).map((g) => g.team))].join(", ")) })),
+        "goals",
+      ) +
+      `</div><h3 class="sec">Every connection</h3>` +
+      `<div class="mem-filter">${CN_FILTERS.map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" aria-pressed="${!i}" data-cf="${k}">${t} ${n(k)}</button>`).join("")}</div>` +
+      `<div class="tools"><input class="tsearch" aria-label="Find a player or club" placeholder="Find a player or club"><span class="sub tcount"></span></div>` +
+      `<div class="cn-grid">${list.map(card).join("")}</div>` +
+      `<p class="meta">Only games where they got on the pitch count, not games spent on the bench. All of Coventry's games and the other games I've been to are included.</p>`
+    );
+  }
+  onFirstOpen("connections", () => {
+    let box = $("connections"),
+      pick = "";
+    box.innerHTML = connectionsView(connectionList());
+    let cards = [...box.querySelectorAll(".cn")],
+      find = box.querySelector(".tsearch"),
+      plain = (s) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(),
+      draw = () => {
+        let q = plain(find.value),
+          shown = 0;
+        cards.forEach((c) => {
+          c.hidden = !((!pick || c.dataset.cn.split(" ").includes(pick)) && plain(c.dataset.name).includes(q));
+          if (!c.hidden) shown++;
+        });
+        box.querySelector(".tcount").textContent = shown === 1 ? "1 player" : `${shown} players`;
+      };
+    find.oninput = draw;
+    box.querySelectorAll("[data-cf]").forEach((b) => {
+      b.onclick = () => {
+        pick = b.dataset.cf;
+        box.querySelectorAll("[data-cf]").forEach((o) => {
+          o.classList.toggle("on", o === b);
+          o.setAttribute("aria-pressed", o === b);
+        });
+        draw();
+      };
+    });
+    draw();
+  });
   onFirstOpen("memoriam", () => {
     let box = $("memoriam");
     box.innerHTML = memoriam();
@@ -5202,6 +5332,8 @@ function start() {
 $("main").innerHTML = "<p>Loading match data…</p>";
 // data/fixtures.json (upcoming games, edited by hand) is optional: the site still works without it
 let FIXTURES = { coventry: [], extra: [] };
+// data/connections.json: when each player who also played for another club was at Coventry
+let SPELLS = {};
 // index.html starts these downloads (window.DATA) before this file arrives, to save time.
 let load = (n) => window.DATA[n];
 let optional = (n) =>
@@ -5213,9 +5345,10 @@ Promise.all([
     if (!r.ok) throw new Error(r.status + " " + r.statusText);
     return r.json();
   }),
-  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets", "programme-checklist"].map(optional),
+  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets", "programme-checklist", "connections"].map(optional),
 ])
-  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st, ck]) => {
+  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st, ck, cn]) => {
+    if (cn?.players) SPELLS = cn.players;
     if (tk?.matches) TICKETS = tk.matches;
     if (pg?.matches) PROGRAMMES = pg.matches;
     // A ticket or programme for two games shows on both match pages, but only once in My Collection
