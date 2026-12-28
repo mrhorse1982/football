@@ -2481,6 +2481,112 @@ function start() {
       )
     );
   }
+  // ---- Records > Competitions. Names are grouped as on the competition pages (cKey). The Coventry boards count
+  // first-team games only, as Statistics > Competitions does; the "all games" boards count every game seen.
+  function compRecords() {
+    let on = (x) => !/unused|unconfirmed|unverified/i.test(x.role),
+      sum = (list, f) => list.reduce((a, x) => a + f(x), 0),
+      goals = (m) => +m.hs + +m.as,
+      count = (m, icon) => m.events.filter((e) => e.icon.includes(icon)).length,
+      games = (n) => `${n} game${n === 1 ? "" : "s"}`,
+      wdl = (r) => `W${r.w} D${r.d} L${r.l}`,
+      link = (k, text = k) => `<span class="link" data-comp="${EA(k)}">${E(text)}</span>`,
+      // the first game with the highest score, so the oldest wins a tie
+      first = (list, ...keys) =>
+        [...list].sort((a, b) => keys.reduce((d, k) => d || k(b) - k(a), 0))[0],
+      // longest run of games that pass the test
+      run = (ms, ok) => {
+        let n = 0,
+          top = 0;
+        ms.forEach((m) => (top = Math.max(top, (n = ok(m) ? n + 1 : 0))));
+        return top;
+      },
+      leader = (names) => {
+        let c = {};
+        names.forEach((n) => (c[n] = (c[n] || 0) + 1));
+        let max = Math.max(0, ...Object.values(c));
+        return { n: max, names: Object.keys(c).filter((k) => c[k] === max).sort((a, b) => a.localeCompare(b)) };
+      },
+      cov = [...group(seniorAsc, cKey)].map(([name, ms]) => ({
+        name,
+        ms,
+        ...tally(ms),
+        unbeaten: run(ms, (m) => m.wdl !== "L"),
+        winless: run(ms, (m) => m.wdl !== "W"),
+        win: first(ms.filter((m) => m.wdl === "W"), covMargin, (m) => +m.cg),
+        loss: first(ms.filter((m) => m.wdl === "L"), (m) => -covMargin(m), (m) => +m.og),
+        crowd: first(ms.filter((m) => +m.attendance), (m) => +m.attendance),
+        scorer: leader(
+          ms.flatMap((m) =>
+            m.events
+              .filter((e) => e.icon === "⚽" && !e.og && isCov(e.team) && e.player && !/not (yet )?identified|^unknown/i.test(e.player))
+              .map((e) => e.player),
+          ),
+        ),
+        player: leader(ms.flatMap((m) => [...new Set([...m.hp, ...m.ap].filter((x) => x.kind === "cov" && on(x)).map((x) => x.name))])),
+      })),
+      all = [...group(chrono, cKey)].map(([name, ms]) => {
+        let att = ms.filter((m) => +m.attendance);
+        return {
+          name,
+          g: ms.length,
+          att,
+          avg: att.length ? sum(att, (m) => +m.attendance) / att.length : 0,
+          perGame: sum(ms, goals) / ms.length,
+          y: sum(ms, (m) => count(m, "🟨")),
+          red: sum(ms, (m) => count(m, "🟥")),
+          crowd: first(att, (m) => +m.attendance),
+          high: first(ms, goals),
+          grounds: new Set(ms.map((m) => m.stadium)).size,
+          teams: new Set(ms.flatMap((m) => [m.home, m.away])).size,
+          span: (dayNo(ms.at(-1)) - dayNo(ms[0])) / 365.25,
+          years: `${ms[0].iso.slice(0, 4)}–${ms.at(-1).iso.slice(0, 4)}`,
+        };
+      }),
+      top = (rows, key, f = () => true, tie = (r) => r.g) =>
+        rows.filter(f).sort((a, b) => key(b) - key(a) || tie(b) - tie(a) || a.name.localeCompare(b.name)),
+      cb = (title, icon, list, unit = "") => board(title, icon, list, unit, link),
+      five = (r) => r.g >= 5,
+      fixture = (m) => `${m.home} v ${m.away}, ${m.date}`,
+      cards = (r) => r.y + r.red,
+      item = (label, value, sub) => `<div class="gp-li"><span class="gp-who">${label}<span class="sub">${sub}</span></span><b>${value}</b></div>`,
+      game = (label, m, value) => (m ? item(label, mlink(m, value), E(fixture(m))) : ""),
+      who = (label, x, unit) =>
+        x.n ? item(label, x.n, x.names.length > 3 ? `${x.names.length} players level` : x.names.map(plink).join(", ") + ` · ${unit}${x.n === 1 ? "" : "s"}`) : "";
+    return (
+      `<p class="meta">A game settled on penalties is a draw. Runs count only the games I saw. League play-offs are kept apart from the league itself. Click any competition for its page.</p>` +
+      `<h3>Coventry first team</h3><div class="lb-grid">` +
+      cb("Best win rate (5+ games)", "🏆", top(cov, (r) => r.pct, five).map((r) => ({ name: r.name, v: r.pct, label: pct(r.w, r.g), sub: wdl(r) }))) +
+      cb("Highest defeat rate (5+ games)", "😩", top(cov, (r) => r.l / r.g, five).map((r) => ({ name: r.name, v: r.l / r.g, label: pct(r.l, r.g), sub: wdl(r) }))) +
+      cb("Longest unbeaten run", "🔥", top(cov, (r) => r.unbeaten, (r) => r.unbeaten > 1).map((r) => ({ name: r.name, v: r.unbeaten, sub: `in ${games(r.g)}` }))) +
+      cb("Longest run without a win", "🌧️", top(cov, (r) => r.winless, (r) => r.winless > 1).map((r) => ({ name: r.name, v: r.winless, sub: `in ${games(r.g)}` }))) +
+      cb("Coventry goals a game (5+ games)", "⚽", top(cov, (r) => r.gf / r.g, five).map((r) => ({ name: r.name, v: r.gf / r.g, label: (r.gf / r.g).toFixed(2), sub: `${r.gf} in ${games(r.g)}` }))) +
+      cb("Goals conceded a game (5+ games)", "🥅", top(cov, (r) => r.ga / r.g, five).map((r) => ({ name: r.name, v: r.ga / r.g, label: (r.ga / r.g).toFixed(2), sub: `${r.ga} in ${games(r.g)}` }))) +
+      `</div><h3>Coventry's records in each competition</h3><div class="lb-grid">` +
+      top(cov, (r) => r.g)
+        .map(
+          (r) =>
+            `<section class="lb"><h3><span class="rico">🏆</span>${link(r.name)}</h3><div class="sub">${games(r.g)} · ${wdl(r)}</div><div class="gp-list">` +
+            game("Biggest win", r.win, r.win && `${r.win.hs}–${r.win.as}`) +
+            game("Heaviest defeat", r.loss, r.loss && `${r.loss.hs}–${r.loss.as}`) +
+            game("Biggest crowd", r.crowd, r.crowd && num(r.crowd.attendance)) +
+            who("Top scorer", r.scorer, "goal") +
+            who("Most appearances", r.player, "game") +
+            `</div></section>`,
+        )
+        .join("") +
+      `</div><h3>All games I've seen</h3><div class="lb-grid">` +
+      cb("Most games seen", "👀", top(all, (r) => r.g).map((r) => ({ name: r.name, v: r.g })), "games") +
+      cb("Longest span", "📅", top(all, (r) => r.span, (r) => r.g > 1).map((r) => ({ name: r.name, v: r.span, label: `${r.span.toFixed(1)} yrs`, sub: r.years }))) +
+      cb("Biggest crowd", "👥", top(all, (r) => +r.crowd.attendance, (r) => r.crowd).map((r) => ({ name: r.name, v: +r.crowd.attendance, label: num(r.crowd.attendance), sub: fixture(r.crowd) }))) +
+      cb("Highest average crowd (3+ games)", "📣", top(all, (r) => r.avg, (r) => r.att.length >= 3).map((r) => ({ name: r.name, v: r.avg, label: num(Math.round(r.avg)), sub: games(r.att.length) }))) +
+      cb("Highest-scoring game", "🎯", top(all, (r) => goals(r.high)).map((r) => ({ name: r.name, v: goals(r.high), label: `${r.high.hs}–${r.high.as}`, sub: fixture(r.high) }))) +
+      cb("Goals a game (3+ games)", "⚽", top(all, (r) => r.perGame, (r) => r.g >= 3).map((r) => ({ name: r.name, v: r.perGame, label: r.perGame.toFixed(2), sub: games(r.g) }))) +
+      cb("Cards a game (3+ games)", "🟨", top(all, (r) => cards(r) / r.g, (r) => r.g >= 3).map((r) => ({ name: r.name, v: cards(r) / r.g, label: (cards(r) / r.g).toFixed(1), sub: `${r.y} yellow, ${r.red} red` }))) +
+      cb("Most grounds", "🏟️", top(all, (r) => r.grounds, (r) => r.g > 1).map((r) => ({ name: r.name, v: r.grounds, sub: `${r.teams} teams` }))) +
+      `</div>`
+    );
+  }
   // ---- Records > Teams: podium leaderboards
   function badge(team) {
     return crest(team, "tb");
@@ -2720,6 +2826,7 @@ function start() {
     else if (v === "players") $("recordBody").innerHTML = playerRecords();
     else if (v === "managers") $("recordBody").innerHTML = managerRecords();
     else if (v === "referees") $("recordBody").innerHTML = refereeRecords();
+    else if (v === "competitions") $("recordBody").innerHTML = compRecords();
     else $("recordBody").innerHTML = moreRecords(v);
     if (v === "headline") $("recordBody").innerHTML += headlineExtra();
     onTab($("records"), "data-r", v);
@@ -3429,7 +3536,7 @@ function start() {
   };
   onFirstOpen("records", () => {
     $("records").innerHTML =
-      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="managers">Managers</button><button data-r="referees">Referees</button><button data-r="teams">Teams</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
+      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="managers">Managers</button><button data-r="referees">Referees</button><button data-r="teams">Teams</button><button data-r="competitions">Competitions</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
     records();
   });
   // ---- Charts and decoration for the Records and Statistics tabs
