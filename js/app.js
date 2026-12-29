@@ -351,6 +351,36 @@ function buildPlayers(matches) {
   }
   return [...P.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
+// Position codes in data/positions.json: name and group. DF, MF and FW are for players whose exact position I couldn't
+// find; FB and WG are full backs and wingers whose side isn't known.
+const POS_NAMES = {
+  GK: ["Goalkeeper", "Goalkeepers"],
+  RB: ["Right back", "Defenders"],
+  LB: ["Left back", "Defenders"],
+  FB: ["Full back", "Defenders"],
+  CB: ["Centre back", "Defenders"],
+  DF: ["Defender", "Defenders"],
+  DM: ["Defensive midfielder", "Midfielders"],
+  CM: ["Central midfielder", "Midfielders"],
+  AM: ["Attacking midfielder", "Midfielders"],
+  RM: ["Right midfielder", "Midfielders"],
+  LM: ["Left midfielder", "Midfielders"],
+  MF: ["Midfielder", "Midfielders"],
+  RW: ["Right winger", "Forwards"],
+  LW: ["Left winger", "Forwards"],
+  WG: ["Winger", "Forwards"],
+  ST: ["Striker", "Forwards"],
+  FW: ["Forward", "Forwards"],
+};
+function posCodes(name) {
+  return (POSITIONS[name] || "").split(" ").filter((c) => POS_NAMES[c]);
+}
+// "Left back, centre back", or "" for a player with no position recorded
+function posText(name) {
+  return posCodes(name)
+    .map((c, i) => (i ? POS_NAMES[c][0].toLowerCase() : POS_NAMES[c][0]))
+    .join(", ");
+}
 function start() {
   const senior = DB.matches.filter((m) => m.category === "Coventry City game"),
     youth = DB.matches.filter((m) => m.category === "Coventry Youth"),
@@ -1554,11 +1584,12 @@ function start() {
       top = [...DB.players].sort((a, b) => played(b) - played(a))[0],
       sc = [...DB.players].sort((a, b) => b.goals.length - a.goals.length)[0],
       allTeams = [...new Set(DB.players.flatMap((p) => PSTAT[p.name].teams))].sort();
-    return `<h2>All Players Seen</h2><div class="cards"><div class="card"><div class="big">${DB.players.length.toLocaleString()}</div>Players seen</div><div class="card"><div class="big">${cov}</div>Coventry players</div><div class="card"><div class="big">${(DB.players.length - cov).toLocaleString()}</div>Opposition only</div><div class="card"><div class="big">${played(top)}</div>Most watched: <span class="link" data-player="${EA(top.name)}">${E(top.name)}</span></div><div class="card"><div class="big">${sc.goals.length}</div>Top scorer: <span class="link" data-player="${EA(sc.name)}">${E(sc.name)}</span></div></div><div class="filters"><button class="on" data-pf="all">All</button><button data-pf="cov">Coventry</button><button data-pf="opp">Opposition</button><button data-pf="both">Played for &amp; against</button><button data-pf="goals">Scored</button><button data-pf="cards">Booked or sent off</button><button data-pf="gone">In Memoriam</button></div><div class="tools"><input id="pq" placeholder="Search player"><select id="pteam"><option value="">All teams</option>${allTeams.map((t) => `<option>${E(t)}</option>`).join("")}</select><select id="psort"><option value="games">Most games</option><option value="starts">Most starts</option><option value="goals">Most goals</option><option value="recent">Most recently seen</option><option value="first">First seen</option><option value="cards">Most cards</option><option value="az">A–Z</option><option value="teams">Teams A–Z</option></select><span id="pn" class="sub"></span></div><div id="pt"></div><div id="pmore"></div>`;
+    return `<h2>All Players Seen</h2><div class="cards"><div class="card"><div class="big">${DB.players.length.toLocaleString()}</div>Players seen</div><div class="card"><div class="big">${cov}</div>Coventry players</div><div class="card"><div class="big">${(DB.players.length - cov).toLocaleString()}</div>Opposition only</div><div class="card"><div class="big">${played(top)}</div>Most watched: <span class="link" data-player="${EA(top.name)}">${E(top.name)}</span></div><div class="card"><div class="big">${sc.goals.length}</div>Top scorer: <span class="link" data-player="${EA(sc.name)}">${E(sc.name)}</span></div></div><div class="filters"><button class="on" data-pf="all">All</button><button data-pf="cov">Coventry</button><button data-pf="opp">Opposition</button><button data-pf="both">Played for &amp; against</button><button data-pf="goals">Scored</button><button data-pf="cards">Booked or sent off</button><button data-pf="gone">In Memoriam</button></div><div class="tools"><input id="pq" placeholder="Search player"><select id="pteam"><option value="">All teams</option>${allTeams.map((t) => `<option>${E(t)}</option>`).join("")}</select><select id="ppos" aria-label="Position"><option value="">Any position</option>${["Goalkeepers", "Defenders", "Midfielders", "Forwards"].map((g) => `<option value="${g}">Coventry ${g.toLowerCase()}</option>`).join("")}</select><select id="psort"><option value="games">Most games</option><option value="starts">Most starts</option><option value="goals">Most goals</option><option value="recent">Most recently seen</option><option value="first">First seen</option><option value="cards">Most cards</option><option value="az">A–Z</option><option value="teams">Teams A–Z</option></select><span id="pn" class="sub"></span></div><div id="pt"></div><div id="pmore"></div>`;
   }
   function players() {
     let q = $("pq").value.toLowerCase(),
       team = $("pteam").value,
+      pos = $("ppos").value,
       so = $("psort").value,
       S = (p) => PSTAT[p.name],
       key = {
@@ -1576,6 +1607,7 @@ function start() {
           (p) =>
             (!q || p.name.toLowerCase().includes(q)) &&
             (!team || S(p).teams.includes(team)) &&
+            (!pos || posCodes(p.name).some((c) => POS_NAMES[c][1] === pos)) &&
             (pf === "all" ||
               (pf === "cov" && forCov(p)) ||
               (pf === "opp" && p.opp.some((x) => !isCov(x.team))) ||
@@ -1599,7 +1631,7 @@ function start() {
       ].map(([h, k]) => `<span class="psh${k === so ? " on" : ""}" data-ps="${k}" title="Sort by ${h.toLowerCase()}">${h}${k === so ? (pdir > 0 ? " ▼" : " ▲") : ""}</span>`),
       a.slice(0, pshow).map((p) => {
         let s = S(p);
-        return `<tr data-p="${EA(p.name)}" class="prow"><td><b>${E(p.name)}</b></td><td class="sub">${s.teams.map(E).join(", ")}</td><td>${s.games}</td><td>${s.starts}</td><td>${p.goals.length ? "⚽ " + p.goals.length : ""}</td><td>${s.y ? "🟨" + (s.y > 1 ? s.y : "") : ""}${s.r ? " 🟥" + (s.r > 1 ? s.r : "") : ""}</td><td class="sub">${E(nice(s.last))}</td></tr>`;
+        return `<tr data-p="${EA(p.name)}" class="prow"><td><b>${E(p.name)}</b>${posText(p.name) ? `<div class="sub">${posText(p.name)}</div>` : ""}</td><td class="sub">${s.teams.map(E).join(", ")}</td><td>${s.games}</td><td>${s.starts}</td><td>${p.goals.length ? "⚽ " + p.goals.length : ""}</td><td>${s.y ? "🟨" + (s.y > 1 ? s.y : "") : ""}${s.r ? " 🟥" + (s.r > 1 ? s.r : "") : ""}</td><td class="sub">${E(nice(s.last))}</td></tr>`;
       }),
     );
     $("pmore").innerHTML =
@@ -1612,6 +1644,7 @@ function start() {
     $("players").innerHTML = playersShell();
     $("pq").oninput = preset;
     $("pteam").onchange = preset;
+    $("ppos").onchange = preset;
     $("psort").onchange = () => ((pdir = 1), preset());
     players();
   });
@@ -1691,7 +1724,7 @@ function start() {
     tab("player");
     markTab("players");
     $("player").innerHTML =
-      `<div class="pp-hero${cov ? " cov" : ""}">${avatar(n, cov)}<div class="pp-id"><h2>${E(n)}</h2><div class="pp-teams">${tm.map(([t]) => `<span class="pp-team">${crest(t)}${E(t)}</span>`).join("")}</div><div class="sub">First seen ${E(nice(s.first))} · last seen ${E(nice(s.last))}${gone ? " · In Memoriam" : ""}</div>${samePerson(n) ? `<div class="sub"><span class="link" data-manager="${EA(n)}">See the ${MANAGERS[n].length === 1 ? "game" : `${MANAGERS[n].length} games`} I saw them manage</span></div>` : ""}</div></div>` +
+      `<div class="pp-hero${cov ? " cov" : ""}">${avatar(n, cov)}<div class="pp-id"><h2>${E(n)}</h2><div class="pp-teams">${tm.map(([t]) => `<span class="pp-team">${crest(t)}${E(t)}</span>`).join("")}</div>${posText(n) ? `<div class="sub">${posText(n)}</div>` : ""}<div class="sub">First seen ${E(nice(s.first))} · last seen ${E(nice(s.last))}${gone ? " · In Memoriam" : ""}</div>${samePerson(n) ? `<div class="sub"><span class="link" data-manager="${EA(n)}">See the ${MANAGERS[n].length === 1 ? "game" : `${MANAGERS[n].length} games`} I saw them manage</span></div>` : ""}</div></div>` +
       statCards([
         [
           s.games,
@@ -5459,6 +5492,28 @@ function start() {
     "3-4-1-2": [["Goalkeeper"], ["Centre back", "Centre back", "Centre back"], ["Left wing-back", "Midfielder", "Midfielder", "Right wing-back"], ["Attacking midfielder"], ["Striker", "Striker"]],
     "3-5-2": [["Goalkeeper"], ["Centre back", "Centre back", "Centre back"], ["Left wing-back", "Midfielder", "Midfielder", "Midfielder", "Right wing-back"], ["Striker", "Striker"]],
   };
+  // The positions that suit each job, then the general ones that might
+  const XI_FITS = {
+    Goalkeeper: ["GK", ""],
+    "Left back": ["LB FB", "DF"],
+    "Right back": ["RB FB", "DF"],
+    "Centre back": ["CB", "DF"],
+    "Left wing-back": ["LB FB LM", "DF"],
+    "Right wing-back": ["RB FB RM", "DF"],
+    Midfielder: ["CM DM", "MF"],
+    "Attacking midfielder": ["AM", "MF"],
+    "Left midfielder": ["LM LW WG", "MF"],
+    "Right midfielder": ["RM RW WG", "MF"],
+    "Left wing": ["LW LM WG", "FW MF"],
+    "Right wing": ["RW RM WG", "FW MF"],
+    Striker: ["ST", "FW"],
+  };
+  // 0 = plays there, 1 = might (only a general position is known), 2 = plays somewhere else
+  function xiFit(name, job) {
+    let codes = posCodes(name),
+      i = XI_FITS[job].findIndex((x) => codes.some((c) => x.split(" ").includes(c)));
+    return i < 0 ? 2 : i;
+  }
   const XI_KEY = "my-coventry-xi";
   // First-team games only, friendlies included; time on the bench doesn't count
   function xiPlayers() {
@@ -5579,19 +5634,23 @@ function start() {
         rows = list.filter((p) => p.keeper === (slot === 0) && plain(p.name).includes(find));
       if (order === "goals") rows.sort((a, b) => b.goals - a.goals || b.games - a.games);
       if (order === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
+      let job = jobs()[slot],
+        groups = [[], [], []];
+      rows.forEach((p) => groups[slot ? xiFit(p.name, job) : 0].push(p));
       box.querySelectorAll("[data-xo]").forEach((b) => {
         b.classList.toggle("on", b.dataset.xo === order);
         b.setAttribute("aria-pressed", b.dataset.xo === order);
       });
       q(".xi-list").innerHTML =
-        rows
-          .map((p) => {
-            let at = team.xi.indexOf(p.name),
-              note = at === slot ? "here now" : at >= 0 ? (team.xi[slot] ? "in the team, will swap" : "in the team, will move") : years(p);
-            return `<button type="button" data-xp="${EA(p.name)}" class="${at >= 0 ? "in" : ""}">${avatar(p.name, true)}<span><b>${E(p.name)}</b><span class="sub">${note}</span></span><span class="xi-n">${count(p.games, "game")}<br>${count(p.goals, "goal")}</span></button>`;
-          })
+        groups
+          .map((g, k) => (g.length && slot ? `<h4>${["Plays here", "Could play here: exact position not known", "Everyone else"][k]} (${g.length})</h4>` : "") + g.map(row).join(""))
           .join("") || "<p>No player found.</p>";
       q(".xi-list").scrollTop = 0;
+      function row(p) {
+            let at = team.xi.indexOf(p.name),
+              note = [posText(p.name), at === slot ? "here now" : at >= 0 ? (team.xi[slot] ? "in the team, will swap" : "in the team, will move") : years(p)].filter(Boolean).join(" · ");
+            return `<button type="button" data-xp="${EA(p.name)}" class="${at >= 0 ? "in" : ""}">${avatar(p.name, true)}<span><b>${E(p.name)}</b><span class="sub">${note}</span></span><span class="xi-n">${count(p.games, "game")}<br>${count(p.goals, "goal")}</span></button>`;
+      }
     }
     function shut() {
       dlg.close();
@@ -5687,6 +5746,8 @@ $("main").innerHTML = "<p>Loading match data…</p>";
 let FIXTURES = { coventry: [], extra: [] };
 // data/connections.json: when each player who also played for another club was at Coventry
 let SPELLS = {};
+// data/positions.json: where each Coventry player plays, main position first (codes are in POS_NAMES)
+let POSITIONS = {};
 // data/my-xi.json: the team My Coventry XI opens on; data/goalkeepers.json: who can go in goal there
 let MYXI = {},
   KEEPERS = new Set();
@@ -5701,9 +5762,10 @@ Promise.all([
     if (!r.ok) throw new Error(r.status + " " + r.statusText);
     return r.json();
   }),
-  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets", "programme-checklist", "connections", "my-xi", "goalkeepers"].map(optional),
+  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets", "programme-checklist", "connections", "my-xi", "goalkeepers", "positions"].map(optional),
 ])
-  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st, ck, cn, xi, gk]) => {
+  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st, ck, cn, xi, gk, ps]) => {
+    if (ps?.players) POSITIONS = ps.players;
     if (xi?.players) MYXI = xi;
     if (gk?.goalkeepers) KEEPERS = new Set(gk.goalkeepers);
     if (cn?.players) SPELLS = cn.players;

@@ -51,6 +51,13 @@ The Coventry Connections tab lists players seen for another club who also played
 are in `data/connections.json`, made from the workbook by `scripts/build_connections.py`; run it after
 `scripts/build_data.py`. It warns about anyone seen for both who has no dates: add them to `EXTRA` in the script.
 
+## Player positions
+
+The workbook has no positions, so they are kept by hand in `data/positions.json` for Coventry players only: short codes,
+main position first (the note at the top of the file explains them). They show on the Players tab, on player pages and in
+My Coventry XI, which lists the players who fit a place first but never stops anyone being picked outfield. Add a line for
+each new Coventry player. Who can go in goal still comes from `data/goalkeepers.json`.
+
 ## Competition records
 
 Records > Competitions is worked out from the matches, so there is nothing to update by hand. The Coventry boards count
