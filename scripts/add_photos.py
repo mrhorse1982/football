@@ -59,6 +59,8 @@ def add_files(db, mid, files):
         big.thumbnail((FULL, FULL), Image.LANCZOS)
         big.save(out / f"{n:02d}.webp", "WEBP", quality=72, method=6)
         sm = im.copy()
+        if sm.width > 2 * sm.height:  # panorama: use the middle, or the small picture is a blurry strip
+            sm = ImageOps.fit(sm, (THUMB, THUMB * 3 // 4), Image.LANCZOS)
         sm.thumbnail((THUMB, THUMB), Image.LANCZOS)
         sm.save(out / f"{n:02d}-t.webp", "WEBP", quality=70, method=6)
         photos.append({"src": f"assets/photos/{mid}/{n:02d}.webp", "thumb": f"assets/photos/{mid}/{n:02d}-t.webp", "from": f.name})
