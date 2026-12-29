@@ -69,6 +69,10 @@ PLAYER_RENAMES = {
     "Marko Marosi": "Marko Maroši",
     "Ruben Rodrigues": "Rúben Rodrigues",
     "Julien Da Costa": "Julien Dacosta",  # Carl, 28 Dec 2026
+    # wrong first names in the August 2009 games (Sky Blue Archive); Carl, 29 Dec 2026
+    "Ashley Walker": "Adam Walker",
+    "Jordan Blackwell": "Jacob Blackwell",
+    "Callum Grogan": "Connor Grogan",
     # goal or card spelt differently from the line-up; Carl, 22 Dec 2026
     "Ismaeil Matar": "Ismail Matar",
     "Dusan Tadic": "Dušan Tadić",
