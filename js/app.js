@@ -2627,6 +2627,282 @@ function start() {
       `</div>`
     );
   }
+  // ---- Statistics > Positions and Records > Positions. Coventry first-team games only, friendlies included, as in
+  // My Coventry XI. A player counts at the first position listed in data/positions.json, wherever they played on the
+  // day. Players with only a general position (DF, MF, FW, FB, WG) count in the wider groups, not in a single position.
+  const POS_JOBS = [
+    ["Goalkeeper", "GK", "🧤"],
+    ["Left back", "LB", "⬅️"],
+    ["Centre back", "CB", "🧱"],
+    ["Right back", "RB", "➡️"],
+    ["Central midfield", "CM DM", "⚙️"],
+    ["Attacking midfield", "AM", "🎨"],
+    ["Left side", "LM LW", "↖️"],
+    ["Right side", "RM RW", "↗️"],
+    ["Striker", "ST", "🎯"],
+  ];
+  const POS_LINES = [
+    ["Goalkeepers", "GK"],
+    ["Centre backs", "CB"],
+    ["Full backs", "LB RB FB"],
+    ["Central midfielders", "CM DM"],
+    ["Attacking midfielders", "AM"],
+    ["Wide players", "LM RM LW RW WG"],
+    ["Strikers", "ST"],
+  ];
+  const POS_GROUPS = ["Goalkeepers", "Defenders", "Midfielders", "Forwards"];
+  let POSD;
+  function posData() {
+    if (POSD) return POSD;
+    let P = {},
+      pairs = { CB: {}, ST: {} },
+      bySeason = {},
+      sides = (m) => [...m.hp, ...m.ap].filter((x) => x.kind === "cov" && !/unused|unconfirmed|unverified/i.test(x.role)),
+      // 45+2 belongs to the 45th minute, so added time stays with the keeper who was on
+      minute = (e) => parseInt(e.min, 10),
+      get = (name) =>
+        (P[name] ||= {
+          name,
+          code: posCodes(name)[0] || "",
+          group: POS_NAMES[posCodes(name)[0]]?.[1] || "",
+          g: 0,
+          starts: 0,
+          goals: 0,
+          y: 0,
+          red: 0,
+          // goalkeepers only
+          mins: 0,
+          conceded: 0,
+          clean: 0,
+          run: 0,
+          dry: 0,
+          dryFrom: null,
+          best: { mins: 0 },
+        });
+    seniorAsc.forEach((m) => {
+      let on = sides(m),
+        goals = m.events.filter((e) => e.icon === "⚽"),
+        against = goals.filter((e) => !isCov(e.team)).map(minute).sort((a, b) => a - b),
+        full = m.aet ? 120 : 90,
+        se = (bySeason[m.season] ||= { s: m.season, Goalkeepers: 0, Defenders: 0, Midfielders: 0, Forwards: 0, own: 0, all: 0 });
+      on.forEach((x) => {
+        let p = get(x.name);
+        p.g++;
+        if (x.role === "Starter") p.starts++;
+        if (p.code !== "GK") return;
+        let mins = +x.minutes || 0,
+          sub = x.role !== "Starter",
+          from = sub ? full - mins : 0,
+          to = from + mins,
+          let_in = against.filter((t) => (sub ? t > from : true) && (to >= full || t <= to)),
+          at = from,
+          stop = (t) => {
+            p.dry += t - at;
+            if (p.dry > p.best.mins) p.best = { mins: p.dry, from: p.dryFrom || m, to: m };
+            at = t;
+          };
+        p.mins += mins;
+        p.conceded += let_in.length;
+        if (mins >= full && !let_in.length) p.clean++;
+        if (!p.dry) p.dryFrom = m;
+        let_in.forEach((t) => {
+          stop(Math.min(t, to));
+          p.dry = 0;
+          p.dryFrom = m;
+        });
+        stop(to);
+      });
+      goals
+        .filter((e) => isCov(e.team))
+        .forEach((e) => {
+          se.all++;
+          if (e.og) return se.own++;
+          let p = get(e.player);
+          p.goals++;
+          if (p.group) se[p.group]++;
+        });
+      m.events
+        .filter((e) => isCov(e.team) && !e.staff && /🟨|🟥/u.test(e.icon))
+        .forEach((e) => {
+          let p = get(e.player);
+          if (e.icon.includes("🟨")) p.y++;
+          if (e.icon.includes("🟥")) p.red++;
+        });
+      for (let code of ["CB", "ST"]) {
+        let names = on
+          .filter((x) => x.role === "Starter" && get(x.name).code === code)
+          .map((x) => x.name)
+          .sort((a, b) => a.localeCompare(b));
+        names.forEach((a, i) =>
+          names.slice(i + 1).forEach((b) => {
+            let r = (pairs[code][a + "|" + b] ||= { name: a + "|" + b, names: [a, b], ms: [], goals: 0 });
+            r.ms.push(m);
+            r.goals += goals.filter((e) => isCov(e.team) && !e.og && (e.player === a || e.player === b)).length;
+          }),
+        );
+      }
+    });
+    let most = (a, b) => b.g - a.g || b.starts - a.starts || b.goals - a.goals || a.name.localeCompare(b.name),
+      list = Object.values(P).filter((p) => p.g).sort(most),
+      duo = (o) =>
+        Object.values(o)
+          .map((r) => ({ ...r, ...tally(r.ms), clean: r.ms.filter((m) => +m.og === 0).length }))
+          .sort((a, b) => b.g - a.g || b.pct - a.pct || a.name.localeCompare(b.name));
+    return (POSD = {
+      list,
+      at: (codes) => list.filter((p) => codes.split(" ").includes(p.code)),
+      keepers: list.filter((p) => p.code === "GK"),
+      general: list.filter((p) => ["DF", "MF", "FW", "FB", "WG"].includes(p.code)).length,
+      seasons: Object.values(bySeason).sort((a, b) => a.s.localeCompare(b.s)),
+      cb: duo(pairs.CB),
+      st: duo(pairs.ST),
+    });
+  }
+  const pairLink = (n) => n.split("|").map(plink).join(" & ");
+  // "Bobby Thomas & Liam Kitching" as one entry on a leaderboard, with both players linked
+  function pairBoard(title, icon, list, unit) {
+    return board(title, icon, list, unit, pairLink);
+  }
+  const POS_NOTE = `Coventry first-team games I was at, friendlies included. Each player counts at their <b>usual position</b>, not always where they played that day.`;
+  function posXI(d) {
+    let used = {},
+      count = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`,
+      job = (t) => POS_JOBS.find((x) => x[0] === t),
+      pick = (t) => ((used[t] = (used[t] ?? -1) + 1), d.at(job(t)[1])[used[t]]),
+      shape = [["Goalkeeper"], ["Left back", "Centre back", "Centre back", "Right back"], ["Central midfield", "Central midfield"], ["Left side", "Attacking midfield", "Right side"], ["Striker"]],
+      slot = (t) => {
+        let p = pick(t);
+        return p
+          ? `<button type="button" class="xi-slot${t === "Goalkeeper" ? " gk" : ""}" data-player="${EA(p.name)}" aria-label="${EA(`${t}: ${E(p.name)}, ${count(p.g, "game")}`)}"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M16 3 4 9 1 20l8 3v18h30V23l8-3-3-11-12-6c-2 5-14 5-16 0z"/></svg><i>${p.g}</i><b>${E(p.name).replace(/^\S+\s+(?=[^\s†])/, "")}</b><span>${t}</span></button>`
+          : "";
+      };
+    return `<h3>My most seen XI</h3><p class="meta">The players I've watched most in each position. The number on the shirt is games seen.</p><div class="xi-wrap"><div class="xi-pitch">${shape.map((row) => `<div class="xi-row">${row.map(slot).join("")}</div>`).join("")}</div><div class="xi-side">${T(
+      ["Position", "Most seen", "Next in line"],
+      POS_JOBS.map(([t, codes]) => {
+        let n = ["Centre back", "Central midfield"].includes(t) ? 2 : 1,
+          ps = d.at(codes),
+          show = (p) => `${plink(p.name)} <b>${p.g}</b>`;
+        return `<tr><td>${t}</td><td>${ps.slice(0, n).map(show).join("<br>")}</td><td>${ps.slice(n, n + 1).map(show).join("") || "—"}</td></tr>`;
+      }),
+    )}</div></div>`;
+  }
+  function statPositions() {
+    let d = posData(),
+      sum = (list, k) => list.reduce((a, p) => a + p[k], 0),
+      all = sum(d.seasons, "all"),
+      own = sum(d.seasons, "own"),
+      groups = POS_GROUPS.map((t) => ({ t, ps: d.list.filter((p) => p.group === t) })).map((x) => ({ ...x, goals: sum(x.ps, "goals"), g: sum(x.ps, "g") })),
+      grp = (t) => groups.find((x) => x.t === t),
+      lines = POS_LINES.map(([t, codes]) => {
+        let ps = d.at(codes);
+        return { t, n: ps.length, g: sum(ps, "g"), goals: sum(ps, "goals"), y: sum(ps, "y"), red: sum(ps, "red") };
+      }),
+      rate = (r) => (r.y + r.red) / r.g,
+      every = (r) => (r.y + r.red ? (r.g / (r.y + r.red)).toFixed(1) : "–"),
+      SE = d.seasons,
+      cats = SE.map((r) => r.s),
+      pairRow = (r, last) =>
+        `<tr><td>${pairLink(r.name)}</td><td>${r.g}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${pct(r.w, r.g)}</td><td>${r.gf}</td><td>${r.ga}</td><td>${last}</td></tr>`,
+      pairHead = (last) => ["Partnership", "Starts together", "W", "D", "L", "Win %", "GF", "GA", last];
+    return (
+      `<p class="meta">${POS_NOTE} ${d.general} players have only a general position, such as "midfielder", so they are in the wider totals but not under a single position.</p>` +
+      statCards([
+        [grp("Defenders").goals, "Goals from defenders", "🧱", `${pct(grp("Defenders").goals, all)} of the ${all} I've seen`],
+        [grp("Midfielders").goals, "Goals from midfielders", "⚙️", pct(grp("Midfielders").goals, all)],
+        [grp("Forwards").goals, "Goals from forwards", "🎯", `${pct(grp("Forwards").goals, all)}, wingers included`],
+        [d.keepers.length, "Goalkeepers seen", "🧤", `${sum(d.keepers, "clean")} clean sheets between them`],
+        [d.cb.length, "Centre back pairs", "🤝", "started a game together"],
+      ]) +
+      posXI(d) +
+      `<h3>Goals by position</h3><div class="chart-grid pos-charts">` +
+      svgTrend(
+        "Coventry goals each season",
+        cats,
+        [
+          { name: "Defenders", type: "bar", c: "#0d3b5c", v: SE.map((r) => r.Defenders) },
+          { name: "Midfielders", type: "bar", c: "#6cc4ea", v: SE.map((r) => r.Midfielders) },
+          { name: "Forwards", type: "bar", c: "#e0b020", v: SE.map((r) => r.Forwards) },
+          { name: "Own goals", type: "bar", c: "#aab3b8", v: SE.map((r) => r.own) },
+        ],
+        { foot: `Only the games I was at. ${own} were own goals by the other side.` },
+      ) +
+      chart(
+        "Goals from each position",
+        [...lines].filter((r) => r.goals).sort((a, b) => b.goals - a.goals).map((r) => ({ label: r.t, parts: [["B", r.goals]], value: `${r.goals} · 1 every ${(r.g / r.goals).toFixed(1)} games` })),
+      ) +
+      `</div>` +
+      T(
+        ["Season", "Defenders", "Midfielders", "Forwards", "Own goals", "Total", "Forwards' share"],
+        [...SE].reverse().map((r) => `<tr><td>${r.s}</td><td>${r.Defenders}</td><td>${r.Midfielders}</td><td>${r.Forwards}</td><td>${r.own}</td><td>${r.all}</td><td>${pct(r.Forwards, r.all)}</td></tr>`),
+      ) +
+      `<h3>Cards by position</h3><p class="meta">The longer the bar, the more often they are carded. A second yellow counts as a yellow and a red.</p><div class="chart-grid pos-charts">` +
+      chart(
+        "How often each position is carded",
+        [...lines].sort((a, b) => rate(b) - rate(a)).map((r) => ({ label: r.t, parts: [["Y", Math.round(rate(r) * 1000) / 10]], value: `1 every ${every(r)} games` })),
+      ) +
+      chart(
+        "Cards in all",
+        [...lines].sort((a, b) => b.y + b.red - a.y - a.red).map((r) => ({ label: r.t, parts: [["Y", r.y], ["L", r.red]], value: `${r.y} yellow, ${r.red} red` })),
+        { legend: [["Y", "Yellow"], ["L", "Red"]] },
+      ) +
+      `</div><h3>Goalkeepers</h3><p class="meta">A clean sheet means the keeper played the whole game. Goals conceded are only those let in while they were on the pitch, and penalty shootouts are left out. The longest run covers only the games I saw.</p>` +
+      T(
+        ["Goalkeeper", "Games", "Clean sheets", "Clean sheet %", "Conceded", "Conceded per 90 mins", "Longest without conceding"],
+        d.keepers.map((p) => `<tr><td>${plink(p.name)}</td><td>${p.g}</td><td>${p.clean}</td><td>${pct(p.clean, p.g)}</td><td>${p.conceded}</td><td>${p.mins ? ((90 * p.conceded) / p.mins).toFixed(2) : "–"}</td><td>${p.best.mins} mins</td></tr>`),
+      ) +
+      `<h3>Centre back partnerships</h3><p class="meta">Centre backs who started the same game, and Coventry's results (a game settled on penalties is a draw). In a back three, each pair counts. The 15 I've seen most.</p>` +
+      T(pairHead("Clean sheets"), d.cb.slice(0, 15).map((r) => pairRow(r, r.clean))) +
+      `<h3>Strike partnerships</h3><p class="meta">Strikers who started the same game. One of them may have played wide. The 15 I've seen most.</p>` +
+      T(pairHead("Goals between them"), d.st.slice(0, 15).map((r) => pairRow(r, r.goals))) +
+      `<h3>Every position</h3>${searchBox("Search players or positions")}` +
+      T(
+        ["Player", "Usual position", "Games", "Starts", "Goals", "Yellows", "Reds"],
+        d.list.map((p) => `<tr><td>${plink(p.name)}</td><td>${POS_NAMES[p.code]?.[0] || "Not known"}</td><td>${p.g}</td><td>${p.starts}</td><td>${p.goals}</td><td>${p.y}</td><td>${p.red}</td></tr>`),
+      )
+    );
+  }
+  function posRecords() {
+    let d = posData(),
+      games = (n) => `${n} game${n === 1 ? "" : "s"}`,
+      wdl = (r) => `W${r.w} D${r.d} L${r.l}`,
+      by = (list, key, tie = () => 0) => [...list].sort((a, b) => key(b) - key(a) || tie(b) - tie(a) || a.name.localeCompare(b.name)),
+      inGroup = (t) => d.list.filter((p) => p.group === t),
+      cards = (p) => p.y + p.red,
+      // fewer games first when level: it took them less time
+      scorers = (title, icon, list) => board(title, icon, by(list, (p) => p.goals, (p) => -p.g).map((p) => ({ name: p.name, v: p.goals, sub: `in ${games(p.g)}` })), "goals"),
+      booked = (title, icon, list) => board(title, icon, by(list, cards, (p) => -p.g).map((p) => ({ name: p.name, v: cards(p), sub: `${p.y} yellow, ${p.red} red` })), "cards"),
+      keep10 = d.keepers.filter((p) => p.g >= 10),
+      per90 = (p) => (90 * p.conceded) / p.mins,
+      span = (b) => (b.from === b.to ? b.from.date : `${b.from.date} to ${b.to.date}`);
+    return (
+      `<p class="meta">${POS_NOTE} Runs count only the games I saw. Click any name for the player's page.</p>` +
+      `<h3>Most seen in each position</h3><div class="lb-grid">` +
+      POS_JOBS.map(([t, codes, icon]) => board(t, icon, d.at(codes).map((p) => ({ name: p.name, v: p.g, sub: `${p.starts} start${p.starts === 1 ? "" : "s"}` })), "games")).join("") +
+      `</div><h3>Goalkeepers</h3><div class="lb-grid">` +
+      board("Most clean sheets", "🧤", by(d.keepers, (p) => p.clean, (p) => -p.g).map((p) => ({ name: p.name, v: p.clean, sub: `in ${games(p.g)}` })), "") +
+      board("Longest without conceding", "🔒", by(d.keepers, (p) => p.best.mins).map((p) => ({ name: p.name, v: p.best.mins, label: `${p.best.mins} mins`, sub: p.best.from ? span(p.best) : "" })), "") +
+      board("Fewest conceded per 90 minutes (10+ games)", "🛡️", by(keep10, (p) => -per90(p)).map((p) => ({ name: p.name, v: 1, label: per90(p).toFixed(2), sub: `${p.conceded} in ${games(p.g)}` })), "") +
+      board("Best clean sheet rate (10+ games)", "🏆", by(keep10, (p) => p.clean / p.g).map((p) => ({ name: p.name, v: p.clean / p.g, label: pct(p.clean, p.g), sub: `${p.clean} in ${games(p.g)}` })), "") +
+      `</div><h3>Top scorers by position</h3><div class="lb-grid">` +
+      scorers("Top scoring defenders", "🧱", inGroup("Defenders")) +
+      scorers("Top scoring midfielders", "⚙️", inGroup("Midfielders")) +
+      scorers("Top scoring wingers", "🪽", d.at("LW RW WG")) +
+      scorers("Top scoring strikers", "🎯", d.at("ST FW")) +
+      `</div><h3>Partnerships</h3><div class="lb-grid">` +
+      pairBoard("Centre backs: most starts together", "🤝", d.cb.map((r) => ({ name: r.name, v: r.g, sub: wdl(r) })), "") +
+      pairBoard("Centre backs: most clean sheets", "🧤", by(d.cb, (r) => r.clean, (r) => -r.g).map((r) => ({ name: r.name, v: r.clean, sub: `in ${games(r.g)}` })), "") +
+      pairBoard("Centre backs: best win rate (10+ starts)", "🏆", by(d.cb.filter((r) => r.g >= 10), (r) => r.pct, (r) => r.g).map((r) => ({ name: r.name, v: r.pct, label: pct(r.w, r.g), sub: wdl(r) })), "") +
+      pairBoard("Strikers: most starts together", "🤝", d.st.map((r) => ({ name: r.name, v: r.g, sub: wdl(r) })), "") +
+      pairBoard("Strikers: most goals between them", "⚽", by(d.st, (r) => r.goals, (r) => -r.g).map((r) => ({ name: r.name, v: r.goals, sub: `in ${games(r.g)} together` })), "") +
+      pairBoard("Strikers: best win rate (5+ starts)", "🏆", by(d.st.filter((r) => r.g >= 5), (r) => r.pct, (r) => r.g).map((r) => ({ name: r.name, v: r.pct, label: pct(r.w, r.g), sub: wdl(r) })), "") +
+      `</div><h3>Most cards</h3><div class="lb-grid">` +
+      booked("Defenders", "🟨", inGroup("Defenders")) +
+      booked("Midfielders", "🟨", inGroup("Midfielders")) +
+      booked("Forwards", "🟨", inGroup("Forwards")) +
+      booked("Goalkeepers", "🟨", d.keepers) +
+      `</div>`
+    );
+  }
   // ---- Records > Scorelines: a square for every score, filled in once it has been seen. "cov" is Coventry's
   // first-team games with Coventry's goals first; "all" is every game, home goals first. The grid grows by
   // itself when a side scores more than ever before.
@@ -2924,6 +3200,7 @@ function start() {
     else if (v === "players") $("recordBody").innerHTML = playerRecords();
     else if (v === "managers") $("recordBody").innerHTML = managerRecords();
     else if (v === "referees") $("recordBody").innerHTML = refereeRecords();
+    else if (v === "positions") $("recordBody").innerHTML = posRecords();
     else if (v === "competitions") $("recordBody").innerHTML = compRecords();
     else if (v === "scorelines") $("recordBody").innerHTML = scoreGrid();
     else $("recordBody").innerHTML = moreRecords(v);
@@ -3643,7 +3920,7 @@ function start() {
   };
   onFirstOpen("records", () => {
     $("records").innerHTML =
-      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="managers">Managers</button><button data-r="referees">Referees</button><button data-r="teams">Teams</button><button data-r="competitions">Competitions</button><button data-r="scorelines">Scorelines</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
+      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="positions">Positions</button><button data-r="managers">Managers</button><button data-r="referees">Referees</button><button data-r="teams">Teams</button><button data-r="competitions">Competitions</button><button data-r="scorelines">Scorelines</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
     records();
   });
   // ---- Charts and decoration for the Records and Statistics tabs
@@ -4166,6 +4443,7 @@ function start() {
     else if (v === "players") $("statBody").innerHTML = statPlayers();
     else if (v === "managers") $("statBody").innerHTML = statManagers();
     else if (v === "referees") $("statBody").innerHTML = statReferees();
+    else if (v === "positions") $("statBody").innerHTML = statPositions();
     else if (v === "teams") $("statBody").innerHTML = statTeams();
     else if (v === "grounds") $("statBody").innerHTML = statGrounds();
     else if (v === "goals")
@@ -4189,7 +4467,7 @@ function start() {
   };
   onFirstOpen("stats", () => {
     $("stats").innerHTML =
-      '<h2>Statistics</h2><div class="tabs"><button class="on" data-s="overview">Overview</button><button data-s="seasons">Seasons</button><button data-s="players">Players</button><button data-s="managers">Managers</button><button data-s="referees">Referees</button><button data-s="teams">Teams</button><button data-s="goals">Goals</button><button data-s="competitions">Competitions</button><button data-s="grounds">Grounds</button><button data-s="other">Other Games</button></div><div id="statBody"></div>';
+      '<h2>Statistics</h2><div class="tabs"><button class="on" data-s="overview">Overview</button><button data-s="seasons">Seasons</button><button data-s="players">Players</button><button data-s="positions">Positions</button><button data-s="managers">Managers</button><button data-s="referees">Referees</button><button data-s="teams">Teams</button><button data-s="goals">Goals</button><button data-s="competitions">Competitions</button><button data-s="grounds">Grounds</button><button data-s="other">Other Games</button></div><div id="statBody"></div>';
     stats();
   });
   // In Memoriam: people Carl saw who have since died (register from the workbook's
