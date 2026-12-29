@@ -2758,7 +2758,7 @@ function start() {
       st: duo(pairs.ST),
     });
   }
-  const pairLink = (n) => n.split("|").map(plink).join(" & ");
+  const pairLink = (n) => `<span class="pair">${n.split("|").map(plink).join(" &amp; ")}</span>`;
   // "Bobby Thomas & Liam Kitching" as one entry on a leaderboard, with both players linked
   function pairBoard(title, icon, list, unit) {
     return board(title, icon, list, unit, pairLink);
