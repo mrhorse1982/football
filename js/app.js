@@ -434,7 +434,7 @@ function start() {
   function card(m) {
     return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
   }
-  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", milestones: "🎯", teams: "🛡️", grounds: "🏟️", players: "👕", connections: "🔗", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
+  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", milestones: "🎯", teams: "🛡️", grounds: "🏟️", players: "👕", connections: "🔗", mostclubs: "🧳", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
   const tabs = [
     ["home", "Overview"],
     ["seasons", "Seasons"],
@@ -445,6 +445,7 @@ function start() {
     ["grounds", "Teams & Grounds"],
     ["players", "All Players"],
     ["connections", "Coventry Connections"],
+    ["mostclubs", "Well-Travelled Players"],
     ["youth", "Youth"],
     ["other", "Other Games"],
     ["records", "Records"],
@@ -458,7 +459,7 @@ function start() {
   const BAR = [["home", "Home"], ["seasons", "Seasons"], ["grounds", "Grounds"], ["players", "Players"]];
   const GROUPS = {
     Matches: ["seasons", "other", "youth"],
-    "Teams & people": ["teams", "grounds", "players", "connections", "memoriam"],
+    "Teams & people": ["teams", "grounds", "players", "connections", "mostclubs", "memoriam"],
     "My football": ["year", "collection", "milestones"],
     "Facts & figures": ["records", "stats"],
   };
@@ -4268,27 +4269,28 @@ function start() {
       `<p class="meta">Only games where they got on the pitch count, not games spent on the bench. All of Coventry's games and the other games I've been to are included.</p>`
     );
   }
-  onFirstOpen("connections", () => {
-    let box = $("connections"),
-      pick = "";
-    box.innerHTML = connectionsView(connectionList());
-    let cards = [...box.querySelectorAll(".cn")],
+  // The filter pills and search box over a list of .cn cards: data-<pill> on a button is matched against
+  // the words in data-<card> on each card
+  function cardFilter(box, pill, card) {
+    let pick = "",
+      cards = [...box.querySelectorAll(".cn")],
+      pills = box.querySelectorAll(`[data-${pill}]`),
       find = box.querySelector(".tsearch"),
       plain = (s) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(),
       draw = () => {
         let q = plain(find.value),
           shown = 0;
         cards.forEach((c) => {
-          c.hidden = !((!pick || c.dataset.cn.split(" ").includes(pick)) && plain(c.dataset.name).includes(q));
+          c.hidden = !((!pick || c.dataset[card].split(" ").includes(pick)) && plain(c.dataset.name).includes(q));
           if (!c.hidden) shown++;
         });
         box.querySelector(".tcount").textContent = shown === 1 ? "1 player" : `${shown} players`;
       };
     find.oninput = draw;
-    box.querySelectorAll("[data-cf]").forEach((b) => {
+    pills.forEach((b) => {
       b.onclick = () => {
-        pick = b.dataset.cf;
-        box.querySelectorAll("[data-cf]").forEach((o) => {
+        pick = b.dataset[pill];
+        pills.forEach((o) => {
           o.classList.toggle("on", o === b);
           o.setAttribute("aria-pressed", o === b);
         });
@@ -4296,6 +4298,74 @@ function start() {
       };
     });
     draw();
+  }
+  onFirstOpen("connections", () => {
+    let box = $("connections");
+    box.innerHTML = connectionsView(connectionList());
+    cardFilter(box, "cf", "cn");
+  });
+  // ---- Well-Travelled Players: who I've seen play for the most different clubs. Only games they got on the
+  // pitch count. A club's U21s, U23s and "Jong" side are the same club, and national teams are not clubs.
+  const parentClub = (t) => t.replace(/^Jong\s+/, "").replace(/(\s+FC)?\s+U\d\d$/, "");
+  const NATIONAL = /^(England|Scotland)$|^(Gabon|Honduras|Italy|Japan|Mexico|Netherlands|Senegal|South Korea|Switzerland|United Arab Emirates) U\d\d$/;
+  function travellers() {
+    return DB.players
+      .filter((p) => !/not (yet )?identified|^unknown|^unnamed/i.test(p.name))
+      .map((p) => {
+        let clubs = {},
+          country = {},
+          games = 0;
+        PSTAT[p.name].apps
+          .filter((x) => x.m && !/unused|unconfirmed|unverified/i.test(x.role))
+          .sort((a, b) => a.m.iso.localeCompare(b.m.iso) || a.id.localeCompare(b.id))
+          .forEach((x) => {
+            if (NATIONAL.test(x.team)) return (country[x.team] = (country[x.team] || 0) + 1);
+            let c = (clubs[parentClub(x.team)] ||= { games: [], goals: 0 });
+            c.games.push(x.m);
+            c.goals += p.goals.filter((g) => g.id === x.id && g.team === x.team).length;
+            games++;
+          });
+        return { name: p.name, clubs: Object.entries(clubs), country: Object.keys(country), games, cov: !!clubs["Coventry City"] };
+      })
+      .filter((x) => x.clubs.length > 1)
+      .sort((a, b) => b.clubs.length - a.clubs.length || b.games - a.games || a.name.localeCompare(b.name));
+  }
+  function travellersView(all) {
+    let list = all.filter((x) => x.clubs.length > 2),
+      most = all[0].clubs.length,
+      top = all.filter((x) => x.clubs.length === most),
+      counts = [...new Set(list.map((x) => x.clubs.length))],
+      yr = (m) => m.iso.slice(0, 4),
+      years = (g) => yr(g[0]) + (yr(g.at(-1)) !== yr(g[0]) ? `–${yr(g.at(-1))}` : ""),
+      games = (n) => `${n} game${n === 1 ? "" : "s"}`,
+      pill = (k, t, n, on) => `<button type="button" class="${on ? "on" : ""}" aria-pressed="${!!on}" data-tf="${k}">${t} ${n}</button>`,
+      card = (x) =>
+        `<div class="cn" data-name="${EA((x.name + " " + x.clubs.map((c) => c[0]).join(" ")).toLowerCase())}" data-tv="${x.clubs.length}${x.cov ? " cov" : ""}">` +
+        `<div class="cn-top">${avatar(x.name, x.cov)}<div><div class="tile-name">${plink(x.name)}</div><div class="sub">${games(x.games)}${x.country.length ? ` · also seen for ${E(x.country.join(", "))}` : ""}</div></div><div class="tv-n"><b>${x.clubs.length}</b>clubs</div></div>` +
+        `<ol class="tv-clubs">${x.clubs.map(([t, c]) => `<li>${crest(t)}<span><b>${E(t)}</b><span class="sub">${years(c.games)} · ${games(c.games.length)}${c.goals ? ` · ${c.goals} goal${c.goals === 1 ? "" : "s"}` : ""}</span></span></li>`).join("")}</ol>` +
+        `<details><summary>${`See the ${x.games} games`}</summary><div class="cn-games">${x.clubs
+          .flatMap(([t, c]) => c.games.map((m) => [t, m]))
+          .sort((a, b) => a[1].iso.localeCompare(b[1].iso))
+          .map(([t, m]) => `<a href="#${m.id}">${crest(t)}<span><b>${E(m.home)} ${m.hs}–${m.as} ${E(m.away)}</b><span class="sub">${E(nice(m.iso))}</span></span></a>`)
+          .join("")}</div></details></div>`;
+    return (
+      `<h2>Well-Travelled Players</h2><p>The players I've seen turn out for the most different clubs.</p>` +
+      statCards([
+        [most, "Most clubs", "🧳", top.length > 2 ? `${top.length} players` : E(top.map((x) => x.name).join(" and "))],
+        [list.length, "Seen for three or more", "👕", "all listed below"],
+        [all.length - list.length, "Seen for two clubs", "✌️", "not listed here"],
+        [list.filter((x) => x.cov).length, "Also seen for Coventry", "🏠", "of those listed below"],
+      ]) +
+      `<div class="mem-filter">${pill("", "All", list.length, true)}${counts.map((n) => pill(n, `${n} clubs:`, list.filter((x) => x.clubs.length === n).length)).join("")}${pill("cov", "Played for Coventry", list.filter((x) => x.cov).length)}</div>` +
+      `<div class="tools"><input class="tsearch" aria-label="Find a player or club" placeholder="Find a player or club"><span class="sub tcount"></span></div>` +
+      `<div class="cn-grid">${list.map(card).join("")}</div>` +
+      `<p class="meta">Clubs are in the order I first saw the player for them. Only games where they got on the pitch count. A club's youth side counts as the same club, and national teams don't count as clubs.</p>`
+    );
+  }
+  onFirstOpen("mostclubs", () => {
+    let box = $("mostclubs");
+    box.innerHTML = travellersView(travellers());
+    cardFilter(box, "tf", "tv");
   });
   onFirstOpen("memoriam", () => {
     let box = $("memoriam");
