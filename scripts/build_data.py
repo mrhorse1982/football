@@ -68,6 +68,7 @@ PLAYER_RENAMES = {
     # one player, two spellings; Carl, 22 Dec 2026
     "Marko Marosi": "Marko Maroši",
     "Ruben Rodrigues": "Rúben Rodrigues",
+    "Julien Da Costa": "Julien Dacosta",  # Carl, 28 Dec 2026
     # goal or card spelt differently from the line-up; Carl, 22 Dec 2026
     "Ismaeil Matar": "Ismail Matar",
     "Dusan Tadic": "Dušan Tadić",
