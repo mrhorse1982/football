@@ -434,13 +434,14 @@ function start() {
   function card(m) {
     return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
   }
-  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", milestones: "🎯", teams: "🛡️", grounds: "🏟️", players: "👕", connections: "🔗", mostclubs: "🧳", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
+  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", milestones: "🎯", myxi: "📋", teams: "🛡️", grounds: "🏟️", players: "👕", connections: "🔗", mostclubs: "🧳", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
   const tabs = [
     ["home", "Overview"],
     ["seasons", "Seasons"],
     ["year", "My Years"],
     ["collection", "My Collection"],
     ["milestones", "Milestone Games"],
+    ["myxi", "My Coventry XI"],
     ["teams", "Teams"],
     ["grounds", "Teams & Grounds"],
     ["players", "All Players"],
@@ -460,7 +461,7 @@ function start() {
   const GROUPS = {
     Matches: ["seasons", "other", "youth"],
     "Teams & people": ["teams", "grounds", "players", "connections", "mostclubs", "memoriam"],
-    "My football": ["year", "collection", "milestones"],
+    "My football": ["year", "collection", "milestones", "myxi"],
     "Facts & figures": ["records", "stats"],
   };
   const tabName = (id) => E(tabs.find((x) => x[0] === id)[1]);
@@ -2593,6 +2594,64 @@ function start() {
       `</div>`
     );
   }
+  // ---- Records > Scorelines: a square for every score, filled in once it has been seen. "cov" is Coventry's
+  // first-team games with Coventry's goals first; "all" is every game, home goals first. The grid grows by
+  // itself when a side scores more than ever before.
+  let slMode = "cov",
+    slPick = "";
+  function scoreGrid() {
+    let cov = slMode === "cov",
+      games = cov ? seniorAsc : chrono,
+      key = (m) => (cov ? `${+m.cg}-${+m.og}` : `${+m.hs}-${+m.as}`),
+      seen = group(games, key),
+      size = Math.max(...chrono.flatMap((m) => [+m.hs, +m.as])) + 1,
+      nums = [...Array(size).keys()],
+      show = (k) => k.replace("-", "–"),
+      kind = (a, b) => (!cov ? "A" : a > b ? "W" : a < b ? "L" : "D"),
+      step = (n) => (n >= 20 ? 4 : n >= 10 ? 3 : n >= 3 ? 2 : 1),
+      byCount = [...seen].sort((a, b) => b[1].length - a[1].length),
+      once = byCount.filter(([, ms]) => ms.length === 1).length,
+      // the score that was new to me most recently
+      [newKey, newMs] = [...seen].sort((a, b) => byDate(b[1][0], a[1][0]))[0],
+      missing = nums
+        .flatMap((a) => nums.map((b) => [a, b]))
+        .filter(([a, b]) => !seen.has(`${a}-${b}`))
+        .sort((x, y) => x[0] + x[1] - y[0] - y[1] || y[0] - x[0]),
+      few = missing.length ? missing[0][0] + missing[0][1] : 0,
+      picked = seen.get(slPick),
+      row = (m) =>
+        `<a class="pm-row ${m.cov ? m.wdl : ""}" href="#${m.id}"><span class="pm-date">${E(nice(m.iso))}${pcam(m)}<span class="sub">${E(compLabel(m))}</span></span><span class="pm-t mh">${E(m.home)}${crest(m.home)}</span><span class="pm-score">${m.hs}–${m.as}</span><span class="pm-t">${crest(m.away)}${E(m.away)}</span><span class="pm-role"><span class="sub">${E(m.stadium)}</span>${m.cov ? `<span class="chip ${m.wdl}">${m.wdl}</span>` : ""}</span></a>`,
+      cell = (a, b) => {
+        let k = `${a}-${b}`,
+          n = seen.get(k)?.length || 0;
+        return n
+          ? `<button class="sl-c ${kind(a, b)}${step(n)}" data-sl="${k}" aria-pressed="${slPick === k}" aria-label="${a}–${b}, seen ${n === 1 ? "once" : n + " times"}" title="${a}–${b}: ${plural(n, "game")}"><b>${a}–${b}</b><span>${n}</span></button>`
+          : `<span class="sl-c none" title="${a}–${b}: never seen"><b>${a}–${b}</b></span>`;
+      },
+      keys = cov
+        ? [["W", "Coventry won"], ["D", "Drawn"], ["L", "Coventry lost"]]
+        : [["A", "Seen"]];
+    return (
+      `<div class="tabs"><button data-slmode="cov" class="${cov ? "on" : ""}" aria-pressed="${cov}">Coventry games</button><button data-slmode="all" class="${cov ? "" : "on"}" aria-pressed="${!cov}">Every game I've seen</button></div>` +
+      statCards([
+        [`${seen.size} of ${size * size}`, "Scores seen", "✅", `up to ${size - 1}–${size - 1}, from ${plural(games.length, "game")}`],
+        [show(byCount[0][0]), "Seen most", "🔁", `${byCount[0][1].length} times`],
+        [once, "Seen only once", "💎", "the rare ones"],
+        [show(newKey), "Newest score", "🆕", `first seen: ${mlink(newMs[0])}, ${E(nice(newMs[0].iso))}`],
+      ]) +
+      `<p class="meta">${cov ? "Coventry's goals come first, home or away. First-team games, friendlies included." : "The home side's goals come first. Youth games and games without Coventry are included."} Extra time counts, penalty shootouts don't.</p>` +
+      `<div class="sl-wrap"><div class="sl-top">${cov ? "Opponent's goals" : "Away goals"} →</div><div class="sl-side">${cov ? "Coventry's goals" : "Home goals"} →</div><div class="sl-grid" style="grid-template-columns:20px repeat(${size},minmax(0,1fr))"><i></i>${nums.map((b) => `<i>${b}</i>`).join("")}${nums.map((a) => `<i>${a}</i>${nums.map((b) => cell(a, b)).join("")}`).join("")}</div></div>` +
+      `<div class="sl-key">${keys.map(([c, l]) => `<span>${[1, 2, 3, 4].map((x) => `<i class="${c}${x}"></i>`).join("")}${l}</span>`).join("")}<span><i class="none"></i>Never seen</span><span>Darker means more games: 1–2, 3–9, 10–19, 20 or more</span></div>` +
+      `<div id="slGames">${
+        picked
+          ? `<h3 class="sec">${show(slPick)}: ${plural(picked.length, "game")}</h3><div class="pm-list">${[...picked].reverse().map(row).join("")}</div>`
+          : `<p class="sl-tip">Choose any coloured score to see its games.</p>`
+      }</div>` +
+      (missing.length
+        ? `<h3 class="sec">Still waiting for</h3><p>The lowest-scoring ${missing.filter(([a, b]) => a + b === few).length === 1 ? "game" : "games"} I've never seen: <b>${missing.filter(([a, b]) => a + b === few).map(([a, b]) => `${a}–${b}`).join(", ")}</b>. After that: ${missing.filter(([a, b]) => a + b > few).slice(0, 8).map(([a, b]) => `${a}–${b}`).join(", ")}.</p>`
+        : "")
+    );
+  }
   // ---- Records > Teams: podium leaderboards
   function badge(team) {
     return crest(team, "tb");
@@ -2833,6 +2892,7 @@ function start() {
     else if (v === "managers") $("recordBody").innerHTML = managerRecords();
     else if (v === "referees") $("recordBody").innerHTML = refereeRecords();
     else if (v === "competitions") $("recordBody").innerHTML = compRecords();
+    else if (v === "scorelines") $("recordBody").innerHTML = scoreGrid();
     else $("recordBody").innerHTML = moreRecords(v);
     if (v === "headline") $("recordBody").innerHTML += headlineExtra();
     onTab($("records"), "data-r", v);
@@ -3539,10 +3599,18 @@ function start() {
   $("records").onclick = (e) => {
     let b = e.target.closest("[data-r]");
     if (b) go({ v: "records", s: b.dataset.r });
+    let c = e.target.closest("[data-slmode], [data-sl]");
+    if (!c) return;
+    if (c.dataset.slmode) ((slMode = c.dataset.slmode), (slPick = ""));
+    else slPick = slPick === c.dataset.sl ? "" : c.dataset.sl;
+    let at = c.dataset.slmode ? `[data-slmode="${slMode}"]` : `[data-sl="${c.dataset.sl}"]`;
+    $("recordBody").innerHTML = scoreGrid();
+    $("recordBody").querySelector(at)?.focus({ preventScroll: true });
+    if (slPick) $("slGames").scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
   onFirstOpen("records", () => {
     $("records").innerHTML =
-      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="managers">Managers</button><button data-r="referees">Referees</button><button data-r="teams">Teams</button><button data-r="competitions">Competitions</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
+      '<h2>Records</h2><div class="tabs"><button class="on" data-r="headline">Headline</button><button data-r="matches">Matches</button><button data-r="players">Players</button><button data-r="managers">Managers</button><button data-r="referees">Referees</button><button data-r="teams">Teams</button><button data-r="competitions">Competitions</button><button data-r="scorelines">Scorelines</button><button data-r="grounds">Grounds</button><button data-r="seasons">Seasons</button><button data-r="milestones">Milestones</button></div><div id="recordBody"></div>';
     records();
   });
   // ---- Charts and decoration for the Records and Statistics tabs
@@ -5380,6 +5448,221 @@ function start() {
       );
   }
   onFirstOpen("milestones", bigGameView);
+  // ---- My Coventry XI: pick a best team from the Coventry players I've seen.
+  // The team saved in data/my-xi.json is what everyone sees first; changes made on the page stay in that browser.
+  // Each formation runs from the goalkeeper up the pitch, left to right as the team attacks.
+  const XI_SHAPES = {
+    "4-2-3-1": [["Goalkeeper"], ["Left back", "Centre back", "Centre back", "Right back"], ["Midfielder", "Midfielder"], ["Left wing", "Attacking midfielder", "Right wing"], ["Striker"]],
+    "4-4-2": [["Goalkeeper"], ["Left back", "Centre back", "Centre back", "Right back"], ["Left midfielder", "Midfielder", "Midfielder", "Right midfielder"], ["Striker", "Striker"]],
+    "4-3-3": [["Goalkeeper"], ["Left back", "Centre back", "Centre back", "Right back"], ["Midfielder", "Midfielder", "Midfielder"], ["Left wing", "Striker", "Right wing"]],
+    "3-4-2-1": [["Goalkeeper"], ["Centre back", "Centre back", "Centre back"], ["Left wing-back", "Midfielder", "Midfielder", "Right wing-back"], ["Attacking midfielder", "Attacking midfielder"], ["Striker"]],
+    "3-4-1-2": [["Goalkeeper"], ["Centre back", "Centre back", "Centre back"], ["Left wing-back", "Midfielder", "Midfielder", "Right wing-back"], ["Attacking midfielder"], ["Striker", "Striker"]],
+    "3-5-2": [["Goalkeeper"], ["Centre back", "Centre back", "Centre back"], ["Left wing-back", "Midfielder", "Midfielder", "Midfielder", "Right wing-back"], ["Striker", "Striker"]],
+  };
+  const XI_KEY = "my-coventry-xi";
+  // First-team games only, friendlies included; time on the bench doesn't count
+  function xiPlayers() {
+    let on = (x) => !/unused|unconfirmed|unverified/i.test(x.role),
+      first = new Set(senior.map((m) => m.id));
+    return DB.players
+      .map((p) => {
+        let apps = p.cov.filter((x) => on(x) && first.has(x.id)).sort((a, b) => MID[a.id].iso.localeCompare(MID[b.id].iso));
+        return {
+          name: p.name,
+          keeper: KEEPERS.has(p.name),
+          ids: apps.map((x) => x.id),
+          games: apps.length,
+          starts: apps.filter((x) => x.role === "Starter").length,
+          goals: p.goals.filter((g) => first.has(g.id) && isCov(g.team)).length,
+          from: apps.length ? MID[apps[0].id].iso.slice(0, 4) : "",
+          to: apps.length ? MID[apps.at(-1).id].iso.slice(0, 4) : "",
+        };
+      })
+      .filter((p) => p.games)
+      .sort((a, b) => b.games - a.games || b.goals - a.goals || a.name.localeCompare(b.name));
+  }
+  // A saved team, with anything that no longer fits (an unknown player, a name twice, a keeper outfield) left out
+  function xiTeam(t, by) {
+    let xi = Array(11).fill(null);
+    (Array.isArray(t?.players) ? t.players : []).slice(0, 11).forEach((n, i) => {
+      if (by[n] && by[n].keeper === (i === 0) && !xi.includes(n)) xi[i] = n;
+    });
+    return { shape: Object.hasOwn(XI_SHAPES, t?.formation) ? t.formation : "4-2-3-1", xi };
+  }
+  onFirstOpen("myxi", () => {
+    let box = $("myxi"),
+      list = xiPlayers(),
+      by = Object.fromEntries(list.map((p) => [p.name, p])),
+      saved = xiTeam(MYXI, by),
+      kept = null,
+      slot = 0,
+      order = "games",
+      count = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`,
+      years = (p) => (p.from === p.to ? p.from : `${p.from}–${p.to}`),
+      plain = (s) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(),
+      short = (n) => E(n).replace(/^\S+\s+(?=[^\s†])/, "");
+    try {
+      kept = JSON.parse(localStorage.getItem(XI_KEY));
+    } catch {}
+    let team = kept ? xiTeam(kept, by) : { shape: saved.shape, xi: [...saved.xi] };
+    box.innerHTML =
+      `<h2>My Coventry XI</h2><p>My best Coventry team from the ${list.length} players I've seen play for the first team. Tap a shirt to choose a player.</p>` +
+      `<div class="tools xi-tools"><label>Formation <select id="xiShape">${Object.keys(XI_SHAPES).map((k) => `<option>${k}</option>`).join("")}</select></label><button type="button" id="xiClear">Clear the team</button><button type="button" id="xiReset">Back to my saved XI</button><button type="button" id="xiCopy">Copy the team</button></div>` +
+      `<p class="xi-said" role="status"></p><textarea class="xi-text" readonly hidden aria-label="The team as text"></textarea>` +
+      `<div class="xi-wrap"><div class="xi-pitch"></div><div class="xi-side"></div></div>` +
+      `<p class="meta">First-team games I was at, friendlies included. Games spent on the bench don't count. Goals are the ones with a recorded scorer, and shootout penalties are left out.</p>` +
+      `<dialog class="xi-pick" aria-labelledby="xiFor"><div class="xi-head"><h3 id="xiFor"></h3><button type="button" class="xi-x" aria-label="Close">✕</button></div><input id="xiFind" type="search" placeholder="Find a player" aria-label="Find a player"><div class="mem-filter">${[["games", "Most games"], ["goals", "Most goals"], ["name", "A to Z"]].map(([k, t]) => `<button type="button" data-xo="${k}">${t}</button>`).join("")}</div><div class="xi-list"></div><button type="button" class="xi-out">Leave this place empty</button></dialog>`;
+    let q = (s) => box.querySelector(s),
+      dlg = q("dialog"),
+      jobs = () => XI_SHAPES[team.shape].flat(),
+      say = (t) => (q(".xi-said").textContent = t);
+    function draw() {
+      let i = 0,
+        job = jobs(),
+        picked = team.xi.filter(Boolean).map((n) => by[n]),
+        total = (k) => picked.reduce((a, p) => a + p[k], 0),
+        inGame = {};
+      picked.forEach((p) => p.ids.forEach((id) => (inGame[id] = (inGame[id] || 0) + 1)));
+      let most = Math.max(0, ...Object.values(inGame)),
+        same = Object.keys(inGame)
+          .filter((id) => inGame[id] === most)
+          .map((id) => MID[id])
+          .sort((a, b) => b.iso.localeCompare(a.iso)),
+        top = [...picked].sort((a, b) => b.goals - a.goals)[0];
+      q("#xiShape").value = team.shape;
+      q("#xiClear").disabled = !picked.length;
+      q("#xiCopy").disabled = !picked.length;
+      q("#xiReset").hidden = !saved.xi.some(Boolean) || JSON.stringify(saved) === JSON.stringify(team);
+      q(".xi-text").hidden = true;
+      say("");
+      q(".xi-pitch").innerHTML = XI_SHAPES[team.shape]
+        .map(
+          (row) =>
+            `<div class="xi-row">${row
+              .map((r) => {
+                let k = i++,
+                  p = by[team.xi[k]];
+                return `<button type="button" class="xi-slot${p ? "" : " empty"}${k ? "" : " gk"}" data-xi="${k}" aria-label="${EA(p ? `${r}: ${E(p.name)}, ${count(p.games, "game")}, ${count(p.goals, "goal")}. Change` : `${r}: choose a player`)}"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M16 3 4 9 1 20l8 3v18h30V23l8-3-3-11-12-6c-2 5-14 5-16 0z"/></svg><i>${p ? count(p.games, "game") : "+"}</i><b>${p ? short(p.name) : r}</b>${p ? `<span>${p.goals ? "⚽ " + p.goals : "No goals"}</span>` : ""}</button>`;
+              })
+              .join("")}</div>`,
+        )
+        .join("");
+      q(".xi-side").innerHTML =
+        statCards([
+          [total("games").toLocaleString(), "Games between them", "👀", picked.length < 11 ? `${picked.length} of 11 picked` : `${total("starts").toLocaleString()} as starters`],
+          [total("goals").toLocaleString(), "Goals between them", "⚽", top?.goals ? `${E(top.name)} has the most, ${top.goals}` : "none seen yet"],
+        ]) +
+        (picked.length > 1
+          ? `<p class="xi-same">${
+              most > 1
+                ? `${most === picked.length ? `<b>All ${most} of them</b> played in the same game` : `The most I've seen in one game is <b>${most} of the ${picked.length}</b>,`} ${same.length === 1 ? "once" : `${same.length} times`}${same.length === 1 ? ":" : ". Most recent:"} <a href="#${same[0].id}">${E(same[0].home)} ${same[0].hs}–${same[0].as} ${E(same[0].away)}</a>, ${E(nice(same[0].iso))}.`
+                : "I never saw any two of them in the same game."
+            }</p>`
+          : "") +
+        (picked.length
+          ? `<table class="table xi-table"><thead><tr><th scope="col">Player</th><th scope="col">Seen</th><th scope="col">Games</th><th scope="col">Goals</th></tr></thead><tbody>${team.xi
+              .map((n, k) => {
+                let p = by[n];
+                return p ? `<tr><td>${plink(n)}<span class="sub">${job[k]}</span></td><td>${years(p)}</td><td><b>${p.games}</b></td><td><b>${p.goals}</b></td></tr>` : "";
+              })
+              .join("")}</tbody></table>`
+          : `<p>No one picked yet. Start with the goalkeeper, or anywhere you like.</p>`);
+    }
+    function change() {
+      draw();
+      try {
+        localStorage.setItem(XI_KEY, JSON.stringify({ formation: team.shape, players: team.xi }));
+      } catch {}
+    }
+    function options() {
+      let find = plain(q("#xiFind").value),
+        rows = list.filter((p) => p.keeper === (slot === 0) && plain(p.name).includes(find));
+      if (order === "goals") rows.sort((a, b) => b.goals - a.goals || b.games - a.games);
+      if (order === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
+      box.querySelectorAll("[data-xo]").forEach((b) => {
+        b.classList.toggle("on", b.dataset.xo === order);
+        b.setAttribute("aria-pressed", b.dataset.xo === order);
+      });
+      q(".xi-list").innerHTML =
+        rows
+          .map((p) => {
+            let at = team.xi.indexOf(p.name),
+              note = at === slot ? "here now" : at >= 0 ? (team.xi[slot] ? "in the team, will swap" : "in the team, will move") : years(p);
+            return `<button type="button" data-xp="${EA(p.name)}" class="${at >= 0 ? "in" : ""}">${avatar(p.name, true)}<span><b>${E(p.name)}</b><span class="sub">${note}</span></span><span class="xi-n">${count(p.games, "game")}<br>${count(p.goals, "goal")}</span></button>`;
+          })
+          .join("") || "<p>No player found.</p>";
+      q(".xi-list").scrollTop = 0;
+    }
+    function shut() {
+      dlg.close();
+      q(`[data-xi="${slot}"]`)?.focus();
+    }
+    q(".xi-pitch").onclick = (e) => {
+      let b = e.target.closest("[data-xi]");
+      if (!b) return;
+      slot = +b.dataset.xi;
+      q("#xiFor").textContent = "Choose: " + jobs()[slot].toLowerCase();
+      q("#xiFind").value = "";
+      q(".xi-out").hidden = !team.xi[slot];
+      options();
+      dlg.showModal();
+    };
+    q("#xiFind").oninput = options;
+    dlg.onclick = (e) => {
+      let o = e.target.closest("[data-xo]"),
+        p = e.target.closest("[data-xp]");
+      if (o) {
+        order = o.dataset.xo;
+        options();
+      } else if (p || e.target.closest(".xi-out")) {
+        let n = p ? p.dataset.xp : null,
+          at = n ? team.xi.indexOf(n) : -1;
+        if (at >= 0) team.xi[at] = team.xi[slot];
+        team.xi[slot] = n;
+        change();
+        shut();
+      } else if (e.target === dlg || e.target.closest(".xi-x")) shut();
+    };
+    // Keep players in the same job where the new formation has it, then fit the rest in from the back
+    q("#xiShape").onchange = (e) => {
+      let kind = (j) => j.replace("wing-back", "back").replace(/^(Left|Right) midfielder/, "$1 wing"),
+        was = jobs(),
+        rest = team.xi.map((n, k) => [n, kind(was[k])]);
+      team.shape = e.target.value;
+      let xi = jobs().map((j) => {
+        let k = rest.findIndex((x) => x[1] === kind(j));
+        return k < 0 ? undefined : rest.splice(k, 1)[0][0];
+      });
+      team.xi = xi.map((n) => (n === undefined ? rest.shift()[0] : n));
+      change();
+    };
+    q("#xiClear").onclick = () => {
+      team.xi = Array(11).fill(null);
+      change();
+    };
+    q("#xiReset").onclick = () => {
+      team = { shape: saved.shape, xi: [...saved.xi] };
+      draw();
+      try {
+        localStorage.removeItem(XI_KEY);
+      } catch {}
+    };
+    q("#xiCopy").onclick = async () => {
+      let job = jobs(),
+        text = `My Coventry XI (${team.shape})\n` + team.xi.map((n, k) => `${job[k]}: ${n || "not picked"}`).join("\n"),
+        t = q(".xi-text");
+      try {
+        await navigator.clipboard.writeText(text);
+        say("Copied. You can paste it into a message.");
+      } catch {
+        t.value = text;
+        t.hidden = false;
+        t.select();
+        say("Copy the team from the box below.");
+      }
+    };
+    draw();
+  });
   // Overview: a way in to the newest year
   {
     let y = YEARS[0],
@@ -5404,6 +5687,9 @@ $("main").innerHTML = "<p>Loading match data…</p>";
 let FIXTURES = { coventry: [], extra: [] };
 // data/connections.json: when each player who also played for another club was at Coventry
 let SPELLS = {};
+// data/my-xi.json: the team My Coventry XI opens on; data/goalkeepers.json: who can go in goal there
+let MYXI = {},
+  KEEPERS = new Set();
 // index.html starts these downloads (window.DATA) before this file arrives, to save time.
 let load = (n) => window.DATA[n];
 let optional = (n) =>
@@ -5415,9 +5701,11 @@ Promise.all([
     if (!r.ok) throw new Error(r.status + " " + r.statusText);
     return r.json();
   }),
-  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets", "programme-checklist", "connections"].map(optional),
+  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets", "programme-checklist", "connections", "my-xi", "goalkeepers"].map(optional),
 ])
-  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st, ck, cn]) => {
+  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st, ck, cn, xi, gk]) => {
+    if (xi?.players) MYXI = xi;
+    if (gk?.goalkeepers) KEEPERS = new Set(gk.goalkeepers);
     if (cn?.players) SPELLS = cn.players;
     if (tk?.matches) TICKETS = tk.matches;
     if (pg?.matches) PROGRAMMES = pg.matches;
