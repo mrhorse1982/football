@@ -82,6 +82,7 @@ const COLLECTION = {
   checklist: { title: "Programme checklist", icon: "✅" },
   seasons: { title: "My season tickets", one: "Season ticket", icon: "🎫", pics: () => SEASONTIX },
   photos: { title: "My match photos", one: "Photo", icon: "📷", pics: () => MPHOTOS },
+  photocheck: { title: "Photo checklist", icon: "☑️" },
 };
 // Match page section with my ticket, my programme or both side by side; each opens in the lightbox
 function keepsakes(m) {
@@ -5384,7 +5385,7 @@ function start() {
   }
   // ---- My collection: every ticket stub, programme cover and match photo, each kind on its own page
   // (#collection/tickets, /programmes, /seasons, /photos), in the My Collection tab. /checklist lists the
-  // Coventry programmes Carl has and those missing.
+  // Coventry programmes Carl has and those missing, /photocheck every game with and without match photos.
   // The season picker shows everything together, everything under season headings, or one season.
   // Coventry games (first team and youth) come first, then every other game in a section of its own.
   let colSeason = "";
@@ -5397,6 +5398,7 @@ function start() {
   // Pictures, not games: a game can have several photos
   function collectionCount(k) {
     if (k === "checklist") return `${CHECKLIST.owned.length} of ${seniorAsc.length}`;
+    if (k === "photocheck") return `${ALLM.filter(hasPhotos).length} of ${ALLM.length}`;
     let pics = COLLECTION[k].pics();
     if (k === "seasons") return pics.length;
     return collectionGames(k).reduce((n, m) => n + collectionPics(k, m).length, 0);
@@ -5463,8 +5465,56 @@ function start() {
           }),
       );
   }
+  // Every game I have been to, with or without my own photos. Read straight from data/photos.json,
+  // so it updates itself whenever photos are added.
+  function hasPhotos(m) {
+    return !!MPHOTOS[m.id]?.length;
+  }
+  let photoShow = "all";
+  function photoChecklistPage() {
+    let games = [...ALLM].sort(byDate),
+      kinds = {
+        all: ["All games", games],
+        with: ["With photos", games.filter(hasPhotos)],
+        without: ["No photos", games.filter((m) => !hasPhotos(m))],
+      },
+      row = (m) =>
+        `<li class="${hasPhotos(m) ? "have" : "miss"}"><a href="#${m.id}"><b>${E(m.cov ? m.opponent : `${m.home} v ${m.away}`)}</b><span>${E(nice(m.iso))}, ${m.cov ? place(m) + ", " : ""}${E(compLabel(m))}</span></a><em>${hasPhotos(m) ? `📷 ${plural(MPHOTOS[m.id].length, "photo")}` : "No photos"}</em></li>`,
+      part = (title, all) => {
+        let list = all.filter((m) => kinds[photoShow][1].includes(m)),
+          seasons = group(all, (m) => m.season);
+        return list.length
+          ? `<h3 class="sec">${title} <small>${all.filter(hasPhotos).length} of ${all.length} with photos</small></h3>` +
+              [...group(list, (m) => m.season)]
+                .map(([s, l]) => {
+                  let total = seasons.get(s);
+                  return `<h4 class="col-season">${E(s)} <small>${total.filter(hasPhotos).length} of ${total.length}</small></h4><ul class="chk">${l.map(row).join("")}</ul>`;
+                })
+                .join("")
+          : "";
+      };
+    tab("collection");
+    $("collection").innerHTML =
+      collectionNav("photocheck") +
+      `<p class="chk-sum"><b>${kinds.with[1].length}</b> games have my photos and <b>${kinds.without[1].length}</b> don't, out of ${plural(games.length, "game")}.</p>` +
+      `<div class="col-nav" role="group" aria-label="Which games to show">${Object.entries(kinds)
+        .map(([v, [label, l]]) => `<button class="btn${v === photoShow ? " on" : ""}" data-phc="${v}" aria-pressed="${v === photoShow}">${label} (${l.length})</button>`)
+        .join("")}</div>` +
+      (part("Coventry games", games.filter((m) => m.category !== "Other")) + part("Non-Coventry games", games.filter((m) => m.category === "Other")) || "<p>None.</p>");
+    $("collection")
+      .querySelectorAll("[data-phc]")
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            photoShow = b.dataset.phc;
+            photoChecklistPage();
+            $("collection").querySelector(`[data-phc="${photoShow}"]`).focus();
+          }),
+      );
+  }
   function collectionPage(k) {
     if (k === "checklist") return checklistPage();
+    if (k === "photocheck") return photoChecklistPage();
     let c = COLLECTION[k],
       pics = c.pics(),
       ms = collectionGames(k),
