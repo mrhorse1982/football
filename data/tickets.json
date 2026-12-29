@@ -229,6 +229,12 @@
    "w": 1200,
    "h": 851
   },
+  "MATCH-000068": {
+   "src": "assets/tickets/MATCH-000068.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 450
+  },
   "MATCH-000071": {
    "src": "assets/tickets/MATCH-000071.jpg",
    "caption": "My ticket",
@@ -240,6 +246,12 @@
    "caption": "My ticket",
    "w": 1200,
    "h": 526
+  },
+  "MATCH-000083": {
+   "src": "assets/tickets/MATCH-000083.jpg",
+   "caption": "My ticket",
+   "w": 1200,
+   "h": 602
   },
   "MATCH-000085": {
    "src": "assets/tickets/MATCH-000085.jpg",
