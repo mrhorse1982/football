@@ -107,6 +107,8 @@ function keepRow(list, group, cls = "keep") {
 let GEO = {};
 // data/league-finishes.json: where Coventry finished in the league each season (hand-kept, optional)
 let FINISHES = {};
+// data/promotion-season.json: the words and photos for the Promotion Season page
+let STORY = null;
 // Small camera tag for match lists: shows how many of my photos a game has
 function pcam(m) {
   let n = (MPHOTOS[m.id] || []).length;
@@ -465,7 +467,7 @@ function start() {
   function card(m) {
     return `<details class="match ${m.wdl}" id="${m.id}"><summary><span><b>${E(m.date)}</b>${pcam(m)}<br><span class="sub">${E(compLabel(m))}</span></span><b class="mt mh">${E(m.home)}${crest(m.home)}</b><span class="score">${m.hs}–${m.as}</span><b class="mt">${crest(m.away)}${E(m.away)}</b></summary><div class="detail"><div class="events">${ev(m, m.home)}${ev(m, m.away)}</div><h3 style="margin-top:14px">Lineups</h3><div class="lineups">${lu(m, m.home, m.hp)}${lu(m, m.away, m.ap)}</div><table class="facts"><tr><th>Home team</th><td>${E(m.home)}</td></tr><tr><th>Away team</th><td>${E(m.away)}</td></tr><tr><th>Competition</th><td>${compLink(m)}</td></tr><tr><th>Round / Stage</th><td>${E(m.round)}</td></tr><tr><th>Ground</th><td>${gLink(m.stadium)}</td></tr><tr><th>Location</th><td>${E(m.location)}</td></tr><tr><th>Attendance</th><td>${Number(m.attendance).toLocaleString()}</td></tr><tr><th>Referee</th><td>${E(m.referee) || "—"}</td></tr><tr><th>Kick-off</th><td>${E(m.kickoff)}</td></tr><tr><th>Match ID</th><td>${m.id}</td></tr></table></div></details>`;
   }
-  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", milestones: "🎯", myxi: "📋", teams: "🛡️", grounds: "🏟️", players: "👕", connections: "🔗", mostclubs: "🧳", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
+  const TAB_ICONS = { home: "🏠", seasons: "📅", year: "🎉", collection: "🎟️", milestones: "🎯", myxi: "📋", promotion: "🏆", teams: "🛡️", grounds: "🏟️", players: "👕", connections: "🔗", mostclubs: "🧳", youth: "🌱", other: "⚽", records: "🏅", stats: "📊", memoriam: "🕯️" };
   const tabs = [
     ["home", "Overview"],
     ["seasons", "Seasons"],
@@ -473,6 +475,7 @@ function start() {
     ["collection", "My Collection"],
     ["milestones", "Milestone Games"],
     ["myxi", "My Coventry XI"],
+    ["promotion", "Promotion Season"],
     ["teams", "Teams"],
     ["grounds", "Teams & Grounds"],
     ["players", "All Players"],
@@ -492,7 +495,7 @@ function start() {
   const GROUPS = {
     Matches: ["seasons", "other", "youth"],
     "Teams & people": ["teams", "grounds", "players", "connections", "mostclubs", "memoriam"],
-    "My football": ["year", "collection", "milestones", "myxi"],
+    "My football": ["promotion", "year", "collection", "milestones", "myxi"],
     "Facts & figures": ["records", "stats"],
   };
   const tabName = (id) => E(tabs.find((x) => x[0] === id)[1]);
@@ -928,7 +931,7 @@ function start() {
       return `<div class="finish"><div class="fin-pos">–</div><div><b>${lg ? E(lg.competition) + ": season" : "Season"} in progress</b><div class="sub">Coventry's final league position will show here when the season ends.</div></div></div>`;
     }
     let mv = MOVES[f.move];
-    return `<div class="finish ${mv ? f.move : ""}"><div class="fin-pos">${nth(f.pos)}</div><div><b>Coventry finished ${nth(f.pos)} of ${f.teams} in ${inDiv(f)}</b>${mv ? `<span class="fin-move">${mv[0]} ${mv[1]}${HOW[f.how] ? " " + HOW[f.how] : ""}</span>` : ""}<div class="sub">All ${f.p} league games: W${f.w} D${f.d} L${f.l} · goals ${f.gf}–${f.ga} · ${f.pts} points</div>${f.note ? `<div class="sub">${E(f.note)}</div>` : ""}</div></div>`;
+    return `<div class="finish ${mv ? f.move : ""}"><div class="fin-pos">${nth(f.pos)}</div><div><b>Coventry finished ${nth(f.pos)} of ${f.teams} in ${inDiv(f)}</b>${mv ? `<span class="fin-move">${mv[0]} ${mv[1]}${HOW[f.how] ? " " + HOW[f.how] : ""}</span>` : ""}<div class="sub">All ${f.p} league games: W${f.w} D${f.d} L${f.l} · goals ${f.gf}–${f.ga} · ${f.pts} points</div>${f.note ? `<div class="sub">${E(f.note)}</div>` : ""}${STORY?.season === s ? `<a class="st-open" href="#promotion">🏆 Read the story of the season</a>` : ""}</div></div>`;
   }
   // "the Championship", but "League One"
   function inDiv(f) {
@@ -5809,6 +5812,84 @@ function start() {
       );
   }
   onFirstOpen("milestones", bigGameView);
+  // ---- Promotion Season: 2025/26 told as a story. The words and the choice of photos are in
+  // data/promotion-season.json; every score, date and total is worked out from the match data.
+  function storyPhoto(p) {
+    let m = MID[p.m],
+      x = (MPHOTOS[p.m] || []).find((y) => y.src.split("/").pop().split(".")[0] === p.n);
+    return m && x ? { ...x, caption: p.c, label: "", match: p.m } : null;
+  }
+  // League place after each round: one square per game, linked to its match page
+  function storyPlaces(ms) {
+    let by = {};
+    ms.filter((m) => m.competition === "Championship").forEach((m) => (by[+String(m.round).replace(/\D/g, "")] = m));
+    let word = { W: "won", D: "drew", L: "lost" };
+    return `<h3 class="sec">Where Coventry stood after each league game</h3><div class="st-places">${STORY.positions
+      .map((pos, i) => {
+        let m = by[i + 1],
+          x = m || STORY.missed[i + 1];
+        if (!x) return "";
+        let tip = `Game ${i + 1}, ${nice(m ? m.iso : x.date)}: ${line(x)}. ${word[x.wdl]}, ${nth(pos)}${m ? "" : ". I wasn't at this one"}`,
+          inner = `<b>${pos}</b><span>${x.wdl}</span>`;
+        return m ? `<a class="${x.wdl}" href="#${m.id}" title="${EA(tip)}" aria-label="${EA(tip)}">${inner}</a>` : `<i class="${x.wdl} away" role="img" title="${EA(tip)}" aria-label="${EA(tip)}">${inner}</i>`;
+      })
+      .join("")}</div><p class="sub">The big number is the league place, the letter is the result. The first square is the opening day, and each one opens the match page. The two with dashed edges are the league games I missed: ${Object.values(STORY.missed)
+      .map((x) => E(line(x)))
+      .join(" and ")}.</p>`;
+  }
+  function storyGame(m) {
+    let n = (MPHOTOS[m.id] || []).length,
+      home = m.home === "Coventry City";
+    return `<a class="st-game ${m.wdl}" href="#${m.id}">${crest(m.opponent)}<span><b>${E(m.opponent)}</b><small>${E(nice(m.iso))}, ${home ? "home" : "away"}${m.competition === "Championship" ? "" : ", " + E(compLabel(m))}${n ? ` · 📷 ${n}` : ""}</small></span><b class="st-sc" title="Coventry's score first">${m.cg}–${m.og}</b></a>`;
+  }
+  function storyView() {
+    let box = $("promotion");
+    if (!STORY) return void (box.innerHTML = "<h2>Promotion Season</h2><p>The story could not be loaded.</p>");
+    let ms = senior.filter((m) => m.season === STORY.season).sort(byDate),
+      t = tally(ms),
+      f = FINISHES[STORY.season],
+      lg = ms.filter((m) => m.competition === "Championship").length,
+      sum = (k) => ms.reduce((a, m) => a + (+m[k] || 0), 0),
+      photos = ms.reduce((a, m) => a + (MPHOTOS[m.id] || []).length, 0),
+      cover = storyPhoto(STORY.cover),
+      from = "",
+      sc = {};
+    ms.forEach((m) => m.events.forEach((e) => e.icon === "⚽" && e.team === "Coventry City" && !e.og && (sc[e.player] = (sc[e.player] || 0) + 1)));
+    let top = Object.entries(sc).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    if (cover) LB.groups["story:cover"] = [cover];
+    let chapters = STORY.chapters.map((c, i) => {
+      let games = ms.filter((m) => m.iso > from && m.iso <= c.to),
+        pics = [c.lead, ...c.pics].map(storyPhoto).filter(Boolean),
+        g = "story:" + i,
+        ct = tally(games);
+      from = c.to;
+      LB.groups[g] = pics;
+      return `<article class="st-ch${c.big ? " st-big" : ""}"><div class="st-top">${pics[0] ? `<figure class="st-lead"><button data-lb="${g}" data-i="0" title="Click to enlarge"><img src="${EA(pics[0].src)}" alt="${EA(pics[0].caption)}" loading="lazy"></button><figcaption>${E(pics[0].caption)}</figcaption></figure>` : ""}<div class="st-text"><div class="st-no">${c.big ? E(c.big) : `Chapter ${i + 1}`}</div><h3>${E(c.title)}</h3>${c.text.map((x) => `<p>${E(x).replace(/(\d)–(\d)/g, "$1\u2060–\u2060$2")}</p>`).join("")}${c.memory ? `<blockquote>${E(c.memory)}</blockquote>` : ""}${games.length > 1 ? `<div class="st-rec">${plural(games.length, "game")}: W${ct.w} D${ct.d} L${ct.l}</div>` : ""}</div></div>${
+        pics.length > 1
+          ? `<div class="st-pics">${pics
+              .slice(1)
+              .map((p, k) => `<figure><button data-lb="${g}" data-i="${k + 1}" title="Click to enlarge"><img src="${EA(p.thumb || p.src)}" alt="${EA(p.caption)}" loading="lazy"></button><figcaption>${E(p.caption)}</figcaption></figure>`)
+              .join("")}</div>`
+          : ""
+      }<div class="st-games">${games.map(storyGame).join("")}</div></article>`;
+    });
+    box.innerHTML =
+      `<div class="st-cover">${cover ? `<button data-lb="story:cover" data-i="0" title="${EA(cover.caption)}: click to enlarge"><img src="${EA(cover.src)}" alt="${EA(cover.caption)}"></button>` : ""}<div><span>Coventry City ${E(STORY.season.replace("/", "–"))}</span><h2>${E(STORY.title)}</h2></div></div>` +
+      STORY.intro.map((x) => `<p class="st-intro">${E(x)}</p>`).join("") +
+      statCards([
+        [nth(f.pos), "Champions", "🏆", `${f.pts} points from ${f.p} games`],
+        [`${lg} of ${f.p}`, "League games I was at", "🎟️", `${ms.length} Coventry games with cups and friendlies`],
+        [`W${t.w} D${t.d} L${t.l}`, "What I saw", "📊", "all those games"],
+        [sum("cg"), "Coventry goals I saw", "⚽", top.length ? `${E(top[0][0])} got ${top[0][1]}` : ""],
+        [sum("miles").toLocaleString(), "Miles", "🚗", `to ${plural(new Set(ms.map((m) => m.stadium)).size, "ground")}`],
+      ]) +
+      storyPlaces(ms) +
+      chapters.join("") +
+      `<h3 class="sec">Who scored the goals I saw</h3><div class="st-top5">${top.map(([p, n]) => `<div><b>${n}</b>${pLink({ name: p, kind: "cov" })}</div>`).join("")}</div>` +
+      `<p class="st-end">I took ${photos} photos at these games, and they are all on the match pages. <a href="#seasons/${encodeURIComponent(STORY.season)}">See every game and figure from ${E(STORY.season.replace("/", "–"))}</a></p>`;
+    decorate(box);
+  }
+  onFirstOpen("promotion", storyView);
   // ---- My Coventry XI: pick a best team from the Coventry players I've seen.
   // The team saved in data/my-xi.json is what everyone sees first; changes made on the page stay in that browser.
   // Each formation runs from the goalkeeper up the pitch, left to right as the team attacks.
@@ -6090,9 +6171,10 @@ Promise.all([
     if (!r.ok) throw new Error(r.status + " " + r.statusText);
     return r.json();
   }),
-  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets", "programme-checklist", "connections", "my-xi", "goalkeepers", "positions"].map(optional),
+  ...["fixtures", "crests", "shootouts", "subs", "grounds-photos", "photos", "grounds-geo", "league-finishes", "tickets", "programmes", "season-tickets", "programme-checklist", "connections", "my-xi", "goalkeepers", "positions", "promotion-season"].map(optional),
 ])
-  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st, ck, cn, xi, gk, ps]) => {
+  .then(([d, f, c, so, sb, gp, mp, geo, lf, tk, pg, st, ck, cn, xi, gk, ps, sy]) => {
+    if (sy?.chapters) STORY = sy;
     if (ps?.players) POSITIONS = ps.players;
     if (xi?.players) MYXI = xi;
     if (gk?.goalkeepers) KEEPERS = new Set(gk.goalkeepers);

@@ -1,0 +1,474 @@
+{
+ "note": "The words and chosen photos for the Promotion Season page (#promotion). Scores, scorers, dates and totals come from football.json. 'memory' is a line in Carl's own words: only add one Carl has written; it stays hidden while empty. positions = Coventry's league place after each of the 46 rounds (Wikipedia, 2025-26 Coventry City F.C. season). missed = league games Carl was not at.",
+ "season": "2025/26",
+ "title": "The season we went up",
+ "cover": {
+  "m": "MATCH-000368",
+  "n": "32",
+  "c": "Promoted: the players on the pitch at Ewood Park, 17 April 2026"
+ },
+ "intro": [
+  "Twenty-five years after dropping out of the Premier League, Coventry City went back up as champions. This is that season as I saw it, from a friendly at Bristol Rovers in July to the last day at Watford in May, told with my own photos."
+ ],
+ "positions": [
+  14,
+  5,
+  3,
+  5,
+  6,
+  6,
+  2,
+  2,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  2,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "missed": {
+  "12": {
+   "date": "2025-10-25",
+   "home": "Coventry City",
+   "away": "Watford",
+   "hs": 3,
+   "as": 1,
+   "wdl": "W"
+  },
+  "30": {
+   "date": "2026-01-31",
+   "home": "Queens Park Rangers",
+   "away": "Coventry City",
+   "hs": 2,
+   "as": 1,
+   "wdl": "L"
+  }
+ },
+ "chapters": [
+  {
+   "title": "Warming up",
+   "to": "2025-08-02",
+   "text": [
+    "It began on a July evening at the Memorial Stadium, with a 2–0 win at Bristol Rovers. Real Betis and St. Pauli then came to Coventry, and both went home with a draw."
+   ],
+   "lead": {
+    "m": "MATCH-000321",
+    "n": "08",
+    "c": "Bristol Rovers away, the first game of the season"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000321",
+     "n": "03",
+     "c": "The Memorial Stadium before the crowd came in"
+    },
+    {
+     "m": "MATCH-000322",
+     "n": "02",
+     "c": "Coventry's ground before Real Betis"
+    },
+    {
+     "m": "MATCH-000322",
+     "n": "10",
+     "c": "Coventry 1–1 Real Betis"
+    },
+    {
+     "m": "MATCH-000323",
+     "n": "07",
+     "c": "Coventry 2–2 St. Pauli"
+    }
+   ],
+   "memory": ""
+  },
+  {
+   "title": "Goals, goals, goals",
+   "to": "2025-08-31",
+   "text": [
+    "The league season opened quietly, 0–0 with Hull. The next two league games brought 16 goals.",
+    "At Derby, Coventry were 3–2 down with 18 minutes left and won 5–3, scoring three times in seven minutes. A week later they beat QPR 7–1, the biggest win of the season. The EFL Cup run ended at Millwall in the second round."
+   ],
+   "lead": {
+    "m": "MATCH-000327",
+    "n": "21",
+    "c": "Full time against QPR, with 7–1 on the board"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000324",
+     "n": "01",
+     "c": "Opening day against Hull"
+    },
+    {
+     "m": "MATCH-000326",
+     "n": "13",
+     "c": "Derby 3–5 Coventry, in added time"
+    },
+    {
+     "m": "MATCH-000327",
+     "n": "08",
+     "c": "5–0 up on QPR before half-time"
+    },
+    {
+     "m": "MATCH-000327",
+     "n": "19",
+     "c": "Coventry 7–1 QPR"
+    }
+   ],
+   "memory": ""
+  },
+  {
+   "title": "Up to the top",
+   "to": "2025-10-31",
+   "text": [
+    "September started with two draws, one of them saved by Haji Wright in the 96th minute against Norwich. Then it took off: Birmingham 3–0, Millwall 4–0 and Sheffield Wednesday 5–0, all inside eight days. That was 12 goals without letting one in.",
+    "The win at Hillsborough on 4 October put Coventry top of the table. The first league defeat didn't come until Halloween, 3–2 at Wrexham."
+   ],
+   "lead": {
+    "m": "MATCH-000332",
+    "n": "01",
+    "c": "Before kick-off against Birmingham"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000330",
+     "n": "09",
+     "c": "1–1 with Norwich, after the 96th-minute equaliser"
+    },
+    {
+     "m": "MATCH-000332",
+     "n": "12",
+     "c": "Coventry 3–0 Birmingham"
+    },
+    {
+     "m": "MATCH-000334",
+     "n": "01",
+     "c": "Outside Hillsborough"
+    },
+    {
+     "m": "MATCH-000334",
+     "n": "11",
+     "c": "The 5–0 win at Sheffield Wednesday"
+    }
+   ],
+   "memory": ""
+  },
+  {
+   "title": "A perfect November",
+   "to": "2025-11-30",
+   "text": [
+    "Five games, five wins and 14 goals. Ephron Mason-Clark won it at Stoke with four minutes of the 90 left, and Liam Kitching, a defender, scored twice in a 4–2 win at Middlesbrough."
+   ],
+   "lead": {
+    "m": "MATCH-000341",
+    "n": "02",
+    "c": "Flames before the West Brom game"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000339",
+     "n": "01",
+     "c": "Smoke over the pitch against Sheffield United"
+    },
+    {
+     "m": "MATCH-000339",
+     "n": "16",
+     "c": "Coventry 3–1 Sheffield United"
+    },
+    {
+     "m": "MATCH-000340",
+     "n": "14",
+     "c": "The away end at Stoke"
+    },
+    {
+     "m": "MATCH-000342",
+     "n": "02",
+     "c": "The teams line up at Middlesbrough"
+    }
+   ],
+   "memory": ""
+  },
+  {
+   "title": "Hanging on through winter",
+   "to": "2026-01-31",
+   "text": [
+    "Winter was harder. Ipswich won 3–0 at Portman Road, the heaviest defeat of the season, and then won in Coventry too. Birmingham, Norwich and QPR also beat them, and Stoke knocked them out of the FA Cup.",
+    "But they stayed top through all of it. Mason-Clark settled Boxing Day against Swansea, and Wright scored late winners against Leicester and Millwall in the space of four days."
+   ],
+   "lead": {
+    "m": "MATCH-000353",
+    "n": "04",
+    "c": "Before kick-off against Leicester"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000344",
+     "n": "01",
+     "c": "Arriving at Ipswich"
+    },
+    {
+     "m": "MATCH-000348",
+     "n": "11",
+     "c": "Boxing Day: Coventry 1–0 Swansea"
+    },
+    {
+     "m": "MATCH-000350",
+     "n": "02",
+     "c": "The players warming up at Charlton on New Year's Day"
+    },
+    {
+     "m": "MATCH-000353",
+     "n": "16",
+     "c": "Coventry 2–1 Leicester"
+    }
+   ],
+   "memory": ""
+  },
+  {
+   "title": "Six in a row",
+   "to": "2026-03-11",
+   "text": [
+    "A 0–0 with Oxford let them slip to second, for the only time after early October. Middlesbrough came next, on a Monday night, and Wright scored all three in a 3–1 win that put Coventry back on top.",
+    "That was the first of six straight wins. Jack Rudoni's goal in the 94th minute against Stoke kept the run going."
+   ],
+   "lead": {
+    "m": "MATCH-000357",
+    "n": "03",
+    "c": "The Monday night game against Middlesbrough"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000357",
+     "n": "15",
+     "c": "Coventry 3–1 Middlesbrough"
+    },
+    {
+     "m": "MATCH-000359",
+     "n": "12",
+     "c": "Full time after the 2–1 win at Sheffield United"
+    },
+    {
+     "m": "MATCH-000360",
+     "n": "15",
+     "c": "Coventry 2–1 Stoke"
+    },
+    {
+     "m": "MATCH-000361",
+     "n": "10",
+     "c": "Full time after the 2–0 win at Bristol City"
+    }
+   ],
+   "memory": ""
+  },
+  {
+   "title": "Nearly there",
+   "to": "2026-04-11",
+   "text": [
+    "Southampton ended the run, but wins at Swansea and at home to Derby kept Coventry clear at the top. Rudoni scored two of the three against Derby.",
+    "Then came two 0–0 draws. The second, against Sheffield Wednesday, was watched by 31,647, the biggest home crowd of the season."
+   ],
+   "lead": {
+    "m": "MATCH-000364",
+    "n": "08",
+    "c": "Under the lights at Swansea"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000364",
+     "n": "03",
+     "c": "Swansea away"
+    },
+    {
+     "m": "MATCH-000365",
+     "n": "06",
+     "c": "The 3–2 win over Derby"
+    },
+    {
+     "m": "MATCH-000366",
+     "n": "01",
+     "c": "Flames at Hull on Easter Monday"
+    },
+    {
+     "m": "MATCH-000367",
+     "n": "09",
+     "c": "Coventry 0–0 Sheffield Wednesday"
+    }
+   ],
+   "memory": ""
+  },
+  {
+   "title": "Promoted",
+   "big": "17 April 2026",
+   "to": "2026-04-17",
+   "text": [
+    "This was the night it was settled. Blackburn went ahead early in the second half, and it stayed that way until Bobby Thomas scored in the 84th minute. It finished 1–1, and Coventry were back in the Premier League with three games to spare."
+   ],
+   "lead": {
+    "m": "MATCH-000368",
+    "n": "14",
+    "c": "1–1 on the board at Ewood Park, deep in added time"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000368",
+     "n": "11",
+     "c": "The away end at Ewood Park"
+    },
+    {
+     "m": "MATCH-000368",
+     "n": "12",
+     "c": "Celebrating in the away end"
+    },
+    {
+     "m": "MATCH-000368",
+     "n": "18",
+     "c": "The players celebrating in front of the away end"
+    },
+    {
+     "m": "MATCH-000368",
+     "n": "32",
+     "c": "The promotion banner comes out"
+    }
+   ],
+   "memory": ""
+  },
+  {
+   "title": "Champions",
+   "big": "21 April 2026",
+   "to": "2026-04-21",
+   "text": [
+    "Four days later Portsmouth came to Coventry, and a win made certain of the title. It finished 5–1, with two games still to play."
+   ],
+   "lead": {
+    "m": "MATCH-000369",
+    "n": "22",
+    "c": "The players celebrate winning the title"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000369",
+     "n": "04",
+     "c": "“We are back” on the big screen"
+    },
+    {
+     "m": "MATCH-000369",
+     "n": "17",
+     "c": "Coventry 5–1 Portsmouth"
+    },
+    {
+     "m": "MATCH-000369",
+     "n": "19",
+     "c": "Champions on the big screen"
+    },
+    {
+     "m": "MATCH-000369",
+     "n": "21",
+     "c": "On the pitch after full time"
+    }
+   ],
+   "memory": ""
+  },
+  {
+   "title": "The trophy",
+   "big": "26 April 2026",
+   "to": "2026-04-26",
+   "text": [
+    "The last home game was a 3–1 win over Wrexham, on a day of blue sky, balloons and blue smoke. Afterwards the Championship trophy was lifted on the pitch."
+   ],
+   "lead": {
+    "m": "MATCH-000370",
+    "n": "46",
+    "c": "Two of the players with the Championship trophy"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000370",
+     "n": "11",
+     "c": "Cards held up before kick-off"
+    },
+    {
+     "m": "MATCH-000370",
+     "n": "13",
+     "c": "The view as the game got going"
+    },
+    {
+     "m": "MATCH-000370",
+     "n": "36",
+     "c": "Coventry 3–1 Wrexham"
+    },
+    {
+     "m": "MATCH-000370",
+     "n": "42",
+     "c": "The celebrations after the trophy lift"
+    }
+   ],
+   "memory": ""
+  },
+  {
+   "title": "One last away day",
+   "to": "2026-05-02",
+   "text": [
+    "The season finished in the sun at Watford. Ellis Simms scored a hat-trick, and Victor Torp added a fourth in the 85th minute. It was the 100th Coventry goal I saw that season, friendlies and cups included."
+   ],
+   "lead": {
+    "m": "MATCH-000371",
+    "n": "18",
+    "c": "Thanking the fans at Vicarage Road"
+   },
+   "pics": [
+    {
+     "m": "MATCH-000371",
+     "n": "01",
+     "c": "Vicarage Road before the game"
+    },
+    {
+     "m": "MATCH-000371",
+     "n": "04",
+     "c": "The away end at Watford"
+    },
+    {
+     "m": "MATCH-000371",
+     "n": "15",
+     "c": "3–0 up at Watford"
+    },
+    {
+     "m": "MATCH-000371",
+     "n": "17",
+     "c": "The players at full time"
+    }
+   ],
+   "memory": ""
+  }
+ ]
+}
