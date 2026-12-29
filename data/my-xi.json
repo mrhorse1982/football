@@ -1,5 +1,17 @@
 {
  "_note": "The team My Coventry XI opens on. players: 11 names as spelled on the site, goalkeeper first, then each line of the formation from left to right, going up the pitch. An empty list opens an empty pitch.",
- "formation": "4-2-3-1",
- "players": []
+ "formation": "4-4-2",
+ "players": [
+  "Steve Ogrizovic",
+  "Jake Bidwell",
+  "Mo Konjić",
+  "Richard Shaw",
+  "Cyrus Christie",
+  "Joe Cole",
+  "Gary McAllister",
+  "Gustavo Hamer",
+  "Cobi Jones",
+  "Viktor Gyökeres",
+  "Peter Ndlovu"
+ ]
 }
