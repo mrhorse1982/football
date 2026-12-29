@@ -70,6 +70,7 @@ PLAYER_RENAMES = {
     "Ruben Rodrigues": "Rúben Rodrigues",
     "Julien Da Costa": "Julien Dacosta",  # Carl, 28 Dec 2026
     # wrong first names in the August 2009 games (Sky Blue Archive); Carl, 29 Dec 2026
+    "Daniel Eastwood": "Freddy Eastwood",
     "Ashley Walker": "Adam Walker",
     "Jordan Blackwell": "Jacob Blackwell",
     "Callum Grogan": "Connor Grogan",
@@ -102,6 +103,15 @@ PLAYER_RENAMES = {
 }
 # Games that went to extra time: 120 minutes long, so a Coventry substitute's
 # entry minute counts back from 120 and a starter off after 90 is still "off".
+# Coventry line-up mistakes in the workbook for one game: wrong player, missing substitute, time taken off.
+# Everton friendly, 2 Aug 2009: Coventry Telegraph report (ToffeeWeb also has Gilbert on for Hall).
+LINEUP_FIXES = {
+    "MATCH-000016": {
+        "rename": {"Elliott Ward": "Peter Gilbert"},
+        "off": {"Clinton Morrison": 85},
+        "add": {"Shaun Jeffers": 5},  # used substitute: minutes played
+    },
+}
 EXTRA_TIME = {f"MATCH-000{n}" for n in ("011", "017", "018", "066", "216", "264", "300", "318")}
 HEADER_ROW = 5  # data sheets have their column titles on row 5 (Stadium Tracker: row 4)
 
@@ -334,6 +344,7 @@ def build_matches(wb, previous):
                       f"{m['home']!r} nor {m['away']!r}; it won't show on the "
                       "scoreboard. Add it to TEAM_RENAMES.")
     split_players(matches, prev_off)
+    fix_lineups(matches)
     for m in matches:
         if m["id"] in EXTRA_TIME:
             m["aet"] = True
@@ -345,6 +356,23 @@ def build_matches(wb, previous):
         if m["id"] in HOME_ELSEWHERE:
             m["groundClub"] = HOME_ELSEWHERE[m["id"]]
     return matches
+
+
+def fix_lineups(matches):
+    """Apply LINEUP_FIXES to Coventry's players, in place."""
+    for m in matches:
+        fix = LINEUP_FIXES.get(m["id"])
+        if not fix:
+            continue
+        side = m["hp"] if any(p["kind"] == "cov" for p in m["hp"]) else m["ap"]
+        for p in side:
+            p["name"] = fix["rename"].get(p["name"], p["name"])
+            if p["name"] in fix["off"]:
+                p["off"] = p["minutes"] = fix["off"][p["name"]]
+        names = {p["name"] for p in side}
+        for name, mins in fix["add"].items():
+            if name not in names:
+                side.append({**side[0], "name": name, "role": "Used substitute", "on": "", "off": "", "minutes": mins})
 
 
 def rename_player(name, team):
